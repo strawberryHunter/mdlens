@@ -3,6 +3,7 @@ import type { Engine } from "../lib/dataset";
 import { ENGINE_COLORS } from "./ui";
 
 export const SAMPLES: { engine: Engine | "Compare"; label: string; files: string[] }[] = [
+  { engine: "GROMACS", label: "md.log", files: ["gmx_md.log"] },
   { engine: "GROMACS", label: "3 RMSD replicas", files: ["rmsd_rep1.xvg", "rmsd_rep2.xvg", "rmsd_rep3.xvg"] },
   { engine: "NAMD", label: "equilibration log", files: ["namd_equil.log"] },
   { engine: "OpenMM", label: "state data CSV", files: ["openmm_prod.csv"] },
@@ -74,7 +75,7 @@ export function Landing({ onBrowse, onSample }: { onBrowse: () => void; onSample
             </button>
             {SAMPLES.map((s) => (
               <button
-                key={s.engine}
+                key={`${s.engine} ${s.label}`}
                 type="button"
                 onClick={() => onSample(s.files)}
                 className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[13px] text-ink transition hover:border-muted/50 hover:bg-raised"

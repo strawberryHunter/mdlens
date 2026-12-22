@@ -41,8 +41,8 @@ export function TopBar({ theme, onTheme, onOpen, onHome }: { theme: ThemeMode; o
         <a href={REPO_URL} target="_blank" rel="noreferrer" aria-label="Source on GitHub" title="Source on GitHub" className="inline-grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-raised hover:text-ink">
           <Github className="size-4" />
         </a>
-        <Button variant="primary" size="sm" icon={<Upload className="size-3.5" />} onClick={onOpen}>
-          Open files
+        <Button variant="primary" size="sm" icon={<Upload className="size-3.5" />} onClick={onOpen} aria-label="Open files">
+          <span className="hidden sm:inline">Open files</span>
         </Button>
       </div>
     </header>

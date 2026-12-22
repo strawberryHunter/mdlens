@@ -114,7 +114,8 @@ function categoryOf(name: string, dim: Dimension | null): Category {
   return "other";
 }
 
-function isConstant(y: number[]): boolean {
+/** True when a series never changes (or has no finite value): there is nothing to equilibrate. */
+export function isConstant(y: number[]): boolean {
   let lo = Infinity;
   let hi = -Infinity;
   for (const v of y) {

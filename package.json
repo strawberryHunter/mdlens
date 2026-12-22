@@ -12,6 +12,7 @@
     "typecheck": "tsc",
     "samples": "node scripts/make-samples.mjs",
     "check-dir": "vite-node scripts/check-dir.ts",
+    "compare-log": "vite-node scripts/compare-gromacs-log.ts",
     "render": "vite-node scripts/render.ts",
     "validate": "vite-node scripts/validate-reference.ts"
   },

@@ -97,6 +97,7 @@ export function Guide({ onBack }: { onBack: () => void }) {
         <Table
           head={["Engine", "What to drop", "Notes"]}
           rows={[
+            ["GROMACS", <>run log <Code>md.log</Code></>, "Energies, temperature and pressure every nstlog steps, with no gmx energy step. Box, volume and density are only in the .edr."],
             ["GROMACS", <>.xvg from <Code>gmx energy</Code>, <Code>rms</Code>, <Code>gyrate</Code>, <Code>sasa</Code>, …</>, "Grace labels such as nm\\S2\\N are shown as nm²."],
             ["NAMD", "standard output (the .log with ETITLE / ENERGY lines)", "Time comes from TIMESTEP; without it the x axis is the step."],
             ["OpenMM", "StateDataReporter CSV, or CHARMM-GUI's tab-separated .out", ""],

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Dataset } from "./dataset";
 import { DEFAULT_UNITS } from "./units";
 import { summarize } from "./stats";
-import { buildCatalog, buildPanels, loadFile, scaleSummary, timeAxis } from "./workspace";
+import { buildCatalog, buildPanels, isConstant, loadFile, scaleSummary, timeAxis } from "./workspace";
 
 const namd: Dataset = {
   engine: "NAMD",
@@ -142,5 +142,17 @@ describe("unstable runs", () => {
   it("passes the point on to plotted series in display units", () => {
     const { panels } = buildPanels(["potential energy|energy"], buildCatalog([f]), [f], DEFAULT_UNITS, false);
     expect(panels[0].series[0].unstableFrom).toBe(2);
+  });
+});
+
+describe("isConstant", () => {
+  it("is true for a series that never changes, as AMBER's PRESS = 0.0 in an NVT run", () => {
+    expect(isConstant([0, 0, 0])).toBe(true);
+    expect(isConstant([1.5, NaN, 1.5])).toBe(true);
+    expect(isConstant([])).toBe(true);
+  });
+
+  it("is false as soon as one value differs", () => {
+    expect(isConstant([0, 0, 1e-9])).toBe(false);
   });
 });

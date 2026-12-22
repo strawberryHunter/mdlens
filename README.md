@@ -24,6 +24,7 @@ MDLens reads output from GROMACS, NAMD, OpenMM, CHARMM, LAMMPS, AMBER and PLUMED
 
 | Engine | Files | Notes |
 |---|---|---|
+| GROMACS | run log `md.log` | every energy term, temperature and pressure at `nstlog` intervals, with no `gmx energy` step; minimisation logs are plotted against the step; box, volume and density are only in the `.edr` |
 | GROMACS | `.xvg` from `gmx energy`, `rms`, `rmsf`, `gyrate`, `sasa`, … | Grace escapes (`nm\S2\N`, `\xD\f{}G`) rendered as nm², ΔG; `xydy` error columns |
 | NAMD | standard output (`ETITLE:` / `ENERGY:`) | time from `TIMESTEP` |
 | OpenMM | `StateDataReporter` CSV or tab-separated logs | includes CHARMM-GUI `openmm_run.py` output |
@@ -49,7 +50,9 @@ Statistics are checked against [pymbar](https://github.com/choderalab/pymbar) 4.
 
 Every frame is a candidate start, as in pymbar, for runs of up to 2000 frames; longer runs are evenly strided to 2000 frames (about 30 ms per series). `npm run validate` prints the comparison. `validation/make_reference.py` regenerates the reference values (`conda env create -f validation/environment.yml`).
 
-`validation/messy/` holds damaged files (a LAMMPS run that lost atoms, a truncated log, AMBER fields printed as `*****`, an AMBER TI run that turns to NaN, cut-off NAMD and CHARMM logs, an OpenMM CSV with a restart in the middle, an `.xvg` with a crash message). Each must load, and the parser must say what it skipped; see `src/lib/formats/messy.test.ts`.
+The GROMACS run-log reader is checked against `gmx energy`: the sample `public/samples/gmx_md.log` is a real 50 ps water-box run (GROMACS 2024.5, inputs in `validation/gromacs_log/`), and all 5,511 values read from the log equal the `.edr` values to the six digits the log prints (`src/lib/formats/gromacsLog.test.ts`). To run the same comparison on your own run: `npm run compare-log -- md.log energy.xvg`.
+
+`validation/messy/` holds damaged files (a LAMMPS run that lost atoms, a truncated log, AMBER fields printed as `*****`, an AMBER TI run that turns to NaN, cut-off NAMD and CHARMM logs, an OpenMM CSV with a restart in the middle, an `.xvg` with a crash message, a GROMACS log that was killed, continued from its checkpoint and killed again). Each must load, and the parser must say what it skipped; see `src/lib/formats/messy.test.ts`.
 
 ## Development
 
@@ -65,7 +68,8 @@ Utilities:
 ```bash
 npm run check-dir -- ~/simulations                 # parse every MD file under a folder and report problems
 npm run render -- out.svg "Temperature" a.log b.csv # render a figure from the command line
-npm run samples                                    # regenerate public/samples
+npm run samples                                    # regenerate the synthetic files in public/samples
+npm run compare-log -- md.log energy.xvg           # GROMACS log against gmx energy output of the same run
 ```
 
 The parsing, unit and statistics code in `src/lib` has no DOM dependency and is covered by tests; `src/components` is the React UI (Tailwind CSS). Figures are drawn with [Observable Plot](https://observablehq.com/plot/).
@@ -81,11 +85,15 @@ src/lib/export.ts  SVG / PNG (with DPI) / CSV export
 
 ## Roadmap
 
-Block-averaging error analysis, histograms and distributions, `.xpm` heat maps (free-energy landscapes, DSSP), GROMACS `.edr` reading, session save/restore.
+GROMACS `.edr` reading (box, volume and density without `gmx energy`), `.xpm` heat maps (free-energy landscapes, DSSP), session save/restore.
 
 ## Contributing
 
 Files that MDLens reads wrongly are the most useful bug reports; see [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md). Exported SVG and PNG files record the MDLens version that made them.
+
+## How to cite
+
+If MDLens helped with a figure or a number in your work, please cite it; GitHub's "Cite this repository" button reads [CITATION.cff](CITATION.cff). The equilibration method is Chodera's ([*J. Chem. Theory Comput.* 2016, 12, 1799](https://doi.org/10.1021/acs.jctc.5b00784)); please cite that paper too.
 
 ## License
 
