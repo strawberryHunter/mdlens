@@ -16,6 +16,7 @@ describe("messy example files", () => {
     ["openmm_restarted.csv", "OpenMM", 5, [/2 lines did not fit the 4-column table/]],
     ["charmm_cut.out", "CHARMM", 2, [/2 DYNA lines without a matching/]],
     ["gromacs_crashed.xvg", "GROMACS", 5, [/1 unreadable line was skipped/]],
+    ["gromacs_restarted_cut.log", "GROMACS", 61, [/1 energy block is cut off/]],
   ] as const)("%s", (name, engine, frames, notes) => {
     const d = parseFile(name, read(name));
     expect(d.engine).toBe(engine);

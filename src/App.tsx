@@ -13,6 +13,7 @@ import type { FigureSpec } from "./lib/figure";
 import { distributionOf, panelToDistribution, panelToFigure } from "./lib/figureData";
 import { distributionCsv } from "./lib/export";
 import { ACCEPT } from "./lib/formats/detect";
+import { binaryHint } from "./lib/readFiles";
 import { readFilesAsync } from "./lib/readFilesClient";
 import { summarize, type Summary } from "./lib/stats";
 import { dimensionOf } from "./lib/units";
@@ -52,7 +53,8 @@ export default function App() {
 
   useEffect(() => {
     if (!notice) return;
-    const t = setTimeout(() => setNotice(""), 4000);
+    // Long notices (a hint with a command in it) stay long enough to be read.
+    const t = setTimeout(() => setNotice(""), Math.max(4000, notice.length * 70));
     return () => clearTimeout(t);
   }, [notice]);
 
@@ -76,7 +78,10 @@ export default function App() {
       filesRef.current = next;
       setFiles(next);
       // Start with the most informative quantity plotted, so there is a figure right away.
-      const first = buildCatalog(next).find((e) => !e.constant);
+      // A GROMACS minimisation is judged by its potential energy, not by the pressure that comes first otherwise.
+      const catalog = buildCatalog(next);
+      const minimisation = added.every((f) => f.dataset.engine === "GROMACS" && f.dataset.xName === "Step");
+      const first = (minimisation ? catalog.find((e) => e.name === "Potential energy" && !e.constant) : undefined) ?? catalog.find((e) => !e.constant);
       if (first) setSelected((sel) => (sel.length ? sel : [first.key]));
     } finally {
       setBusy((b) => b - incoming.length);
@@ -86,7 +91,8 @@ export default function App() {
   async function loadFileList(list: FileList | null) {
     if (!list?.length) return;
     try {
-      await load(await Promise.all([...list].map(async (f) => ({ name: f.name, text: await f.text() }))));
+      // A binary file (a trajectory can be gigabytes) is not read at all: readFiles answers from its name.
+      await load(await Promise.all([...list].map(async (f) => ({ name: f.name, text: binaryHint(f.name) ? "" : await f.text() }))));
     } catch (err) {
       console.error("Failed to read files", err);
       setNotice(`Could not read the files: ${(err as Error).message}`);
@@ -398,8 +404,9 @@ export default function App() {
         </div>
       )}
       {notice && busy === 0 && (
-        <div role="status" className="fixed bottom-6 left-1/2 z-50 max-w-[calc(100vw-32px)] -translate-x-1/2 animate-fade-up rounded-xl bg-ink px-4 py-2.5 text-[13px] text-bg shadow-lift">
-          {notice}
+        // Centred by the wrapper: the fade-up animation ends with "transform: none", which would undo a translate.
+        <div role="status" className="pointer-events-none fixed inset-x-4 bottom-6 z-50 flex justify-center">
+          <div className="pointer-events-auto max-w-full animate-fade-up rounded-xl bg-ink px-4 py-2.5 text-[13px] text-bg shadow-lift">{notice}</div>
         </div>
       )}
     </div>

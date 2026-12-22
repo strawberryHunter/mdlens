@@ -134,7 +134,19 @@ const GMX_UNITS: Record<string, string> = {
   "Box X": "nm",
   "Box Y": "nm",
   "Box Z": "nm",
+  "Constr. rmsd": "",
+  "#Surf*SurfTen": "bar nm",
 };
+
+/** Unit of a `gmx energy` term that is known from its name: pressure tensor, group temperatures, thermostat and barostat scaling. */
+export function gmxEnergyUnit(name: string): string | undefined {
+  if (name in GMX_UNITS) return GMX_UNITS[name];
+  if (/^Pres-[XYZ]{2}$/.test(name)) return "bar";
+  if (/^T-/.test(name)) return "K";
+  if (/^(?:Lamb|Pcoupl-Mu)-/.test(name)) return "";
+  if (/^Box-[XYZ]{2}$/.test(name)) return "nm";
+  return undefined;
+}
 
 export function xvgDataset(text: string): Dataset {
   const d = parseXvg(text);
@@ -154,7 +166,7 @@ export function xvgDataset(text: string): Dataset {
       unit =
         units.length === d.series.length
           ? units[i]
-          : (GMX_UNITS[name] ?? units.find((u) => dimensionOf(u) === "energy") ?? units[0] ?? "");
+          : (gmxEnergyUnit(name) ?? units.find((u) => dimensionOf(u) === "energy") ?? units[0] ?? "");
     }
     return { name, unit, x: s.x, y: s.y, dy: s.dy };
   });

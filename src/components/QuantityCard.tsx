@@ -1,6 +1,6 @@
 import { CircleCheck, Minus, TriangleAlert } from "lucide-react";
 import { fmt, roundPM } from "../lib/format";
-import type { CatalogEntry, Panel } from "../lib/workspace";
+import { isConstant, type CatalogEntry, type Panel } from "../lib/workspace";
 import { Sparkline } from "./Sparkline";
 import { cx } from "./ui";
 
@@ -24,19 +24,23 @@ function Status({ panel, timeUnit, constant }: { panel: Panel; timeUnit: string 
       </span>
     );
   }
-  const unsettled = panel.series.filter((s) => s.summary.equilibrationFraction > 0.5);
+  // A file in which this quantity never changes (AMBER prints PRESS = 0.0 in an NVT run) has not "equilibrated".
+  const live = panel.series.filter((s) => !isConstant(s.y));
+  const flat = panel.series.length - live.length;
+  const alsoFlat = flat ? ` · ${flat} constant` : "";
+  const unsettled = live.filter((s) => s.summary.equilibrationFraction > 0.5);
   if (unsettled.length) {
     return (
       <span className="inline-flex items-center gap-1 text-warn" title="Equilibration took more than half of the run. Consider running longer.">
         <TriangleAlert className="size-3.5" />
-        {panel.series.length === 1 ? "Still relaxing at > 50% of run" : `${unsettled.length} of ${panel.series.length} still relaxing`}
+        {panel.series.length === 1 ? "Still relaxing at > 50% of run" : `${unsettled.length} of ${live.length} still relaxing${alsoFlat}`}
       </span>
     );
   }
-  const s = panel.series[0].summary;
+  const s = (live[0] ?? panel.series[0]).summary;
   const text =
     panel.series.length > 1
-      ? `All ${panel.series.length} equilibrated`
+      ? `${live.length === panel.series.length ? `All ${live.length}` : live.length} equilibrated${alsoFlat}`
       : s.equilibrationFraction > 0
         ? `Equilibrated at ${fmt(s.from, 3)} ${timeUnit}`
         : "Stationary from start";

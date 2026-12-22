@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseXvg } from "./xvg";
+import { gmxEnergyUnit, parseXvg, xvgDataset } from "./xvg";
 
 const GYRATE = `# This file was created Mon Jan  1 00:00:00 2024
 # Created by:
@@ -84,5 +84,56 @@ describe("parseXvg", () => {
   it("returns no series for an empty file", () => {
     expect(parseXvg("").series).toEqual([]);
     expect(parseXvg("# only comments\n@ title \"x\"\n").series).toEqual([]);
+  });
+});
+
+describe("gmxEnergyUnit", () => {
+  it.each([
+    ["Temperature", "K"],
+    ["Pres-XX", "bar"],
+    ["Pres-ZY", "bar"],
+    ["T-Protein", "K"],
+    ["Lamb-Protein", ""],
+    ["Pcoupl-Mu-XX", ""],
+    ["Constr. rmsd", ""],
+    ["Box-YX", "nm"],
+    ["#Surf*SurfTen", "bar nm"],
+  ])("%s", (name, unit) => {
+    expect(gmxEnergyUnit(name)).toBe(unit);
+  });
+
+  it("leaves energies to the unit list of the file", () => {
+    expect(gmxEnergyUnit("Vir-XX")).toBeUndefined();
+    expect(gmxEnergyUnit("Enthalpy")).toBeUndefined();
+  });
+});
+
+describe("xvgDataset on gmx energy output with several units", () => {
+  // gmx energy writes one unit per distinct unit, not per term, so terms are matched by name.
+  const d = xvgDataset(`@    title "GROMACS Energies"
+@    xaxis  label "Time (ps)"
+@    yaxis  label "(kJ/mol), (K), (bar), ()"
+@TYPE xy
+@ s0 legend "Potential"
+@ s1 legend "Temperature"
+@ s2 legend "Pressure"
+@ s3 legend "Constr. rmsd"
+@ s4 legend "Vir-XX"
+@ s5 legend "Pres-XX"
+@ s6 legend "T-Protein"
+    0.000000  -1271660.0  322.595  168.062  0.000002  88311.4  -0.383617  322.1
+    4.000000  -1270100.0  321.859  19.3539  0.000002  88240.2  1.398560  321.7
+`);
+
+  it("gives the constraint deviation no unit, and tensor and group terms their own", () => {
+    expect(d.quantities.map((c) => [c.name, c.unit])).toEqual([
+      ["Potential energy", "kJ/mol"],
+      ["Temperature", "K"],
+      ["Pressure", "bar"],
+      ["Constr. rmsd", ""],
+      ["Vir-XX", "kJ/mol"],
+      ["Pres-XX", "bar"],
+      ["T-Protein", "K"],
+    ]);
   });
 });
