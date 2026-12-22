@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use MDLens, please cite it as below."
+type: software
+title: "MDLens: equilibration-aware statistics and publication figures for molecular dynamics logs"
+authors:
+  - name: "strawberryHunter"
+version: 0.4.0
+date-released: 2026-12-22
+license: MIT
+url: "https://strawberryhunter.github.io/mdlens/"
+repository-code: "https://github.com/strawberryHunter/mdlens"
+abstract: "Browser app that reads output from GROMACS, NAMD, OpenMM, CHARMM, LAMMPS, AMBER and PLUMED, detects where each run equilibrated, reports production averages with autocorrelation-corrected errors, and exports figures sized for journals. Files are parsed locally; nothing is uploaded."
+keywords:
+  - molecular dynamics
+  - equilibration detection
+  - statistical inefficiency
+  - GROMACS
+  - NAMD
+  - AMBER
+  - OpenMM
+  - LAMMPS
+  - CHARMM

@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.4.0 — 2026-12-22
+
+### Added
+- GROMACS run logs (`md.log`) are read directly: every energy term, temperature and pressure at `nstlog` intervals, with no `gmx energy` step. Minimisation logs are plotted against the step. Checked against `gmx energy` on a real run in the test suite (5,511 values) and, before release, on seven further runs from GROMACS 2023.3 to 2025.2 (md, sd and steep integrators; 191,120 values): all equal to the six digits the log prints.
+- A real GROMACS run log among the samples, and `npm run compare-log` to compare a log with `gmx energy` output.
+- `CITATION.cff` and a "How to cite" section.
+
+### Changed
+- Units of `gmx energy` terms in files that mix units are taken from the term name: `Constr. rmsd` has no unit (was kJ/mol), `Pres-XX` … are in bar, `T-group` in K, `Lamb-group` has no unit. Values are unchanged; only the unit label and therefore which terms overlay.
+- A quantity that never changes in one file (AMBER prints `PRESS = 0.0` in an NVT run) is counted as constant on its card instead of "equilibrated".
+
+### Fixed
+- Dropping a binary GROMACS file (`.edr`, `.xtc`, `.trr`, `.tpr`, `.cpt`, `.tng`) says what to drop instead; the file is no longer read into memory first.
+- The top bar fits a phone screen.
+
 ## v0.3.0 — 2026-10-12
 
 First tagged release.
