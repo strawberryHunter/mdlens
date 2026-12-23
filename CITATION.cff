@@ -4,7 +4,7 @@ type: software
 title: "MDLens: equilibration-aware statistics and publication figures for molecular dynamics logs"
 authors:
   - name: "strawberryHunter"
-version: 0.5.0
+version: 0.6.0
 date-released: 2026-12-23
 license: MIT
 url: "https://strawberryhunter.github.io/mdlens/"

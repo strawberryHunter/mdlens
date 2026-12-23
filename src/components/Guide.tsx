@@ -86,7 +86,7 @@ export function Guide({ onBack }: { onBack: () => void }) {
 
         <H2 id="guide-start">Quick start</H2>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-[14.5px] leading-relaxed text-muted">
-          <li>Drop one or more files anywhere on the page, or press <b className="text-ink">Open files</b>. Several replicas or engines at once is fine.</li>
+          <li>Drop one or more files anywhere on the page, or press <b className="text-ink">Open files</b>. Several replicas or engines at once is fine, and so are all the files of a run that was continued into new ones.</li>
           <li>The most informative quantity (usually temperature) is plotted straight away. Click other cards to add panels.</li>
           <li>Read the production statistics under the figure; copy a value as <Code>300.0 ± 0.4 K</Code> with the copy button.</li>
           <li>Pick a size preset and press <b className="text-ink">Copy</b> (300 dpi PNG for slides) or <b className="text-ink">SVG</b> (for the manuscript).</li>
@@ -110,6 +110,21 @@ export function Guide({ onBack }: { onBack: () => void }) {
           ]}
         />
 
+        <H2 id="guide-parts">A run in several files</H2>
+        <P>
+          A run that was continued into new files (<Code>md.part0002.edr</Code>, or <Code>step5_1</Code>, <Code>step5_2</Code>, …) is shown as one
+          series when its files are dropped together. MDLens puts them in time order and keeps every frame once, by the rule{" "}
+          <Code>gmx eneconv</Code> applies: the frame a continuation starts on comes from the earlier file, and what a file wrote after the time the
+          next one restarts from (a job that was killed and restarted from its last checkpoint) is replaced by the next file's frames. The
+          statistics are those of the whole run.
+        </P>
+        <P>
+          Two files are joined when they hold the same quantities at the same frame spacing, the second starts within the first or right after
+          it, and no other file could take its place. Replicas dropped together are told apart by the state each piece starts from. This works
+          for any time series, not only energy files. A joined run has a <b className="text-ink">Split into … files</b> button in the left panel
+          that shows its files one by one again.
+        </P>
+
         <H2 id="guide-cards">Reading the dashboard</H2>
         <P>
           Every quantity found in your files gets a card with its production mean ± standard error and a sparkline. The same quantity from
@@ -125,7 +140,7 @@ export function Guide({ onBack }: { onBack: () => void }) {
             ["Constant", "The value never changes (hidden by default)."],
           ]}
         />
-        <P>Orange notes under a file in the left panel say what the reader skipped or noticed: warnings, crashed or truncated runs, overflowed fields.</P>
+        <P>Orange notes under a file in the left panel say what the reader skipped or noticed: warnings, crashed or truncated runs, overflowed fields, files joined into one run.</P>
 
         <H2 id="guide-stats">How the statistics work</H2>
         <P>

@@ -1,5 +1,7 @@
 import { readFiles, type FileInput, type FileResult } from "./readFiles";
 
+type Options = Parameters<typeof readFiles>[1];
+
 let worker: Worker | null | undefined;
 let nextRequest = 0;
 const pending = new Map<number, (results: FileResult[]) => void>();
@@ -20,7 +22,7 @@ function getWorker(): Worker | null {
       worker = null;
       for (const [id, resolve] of pending) {
         const request = inFlight.get(id);
-        if (request) resolve(readFiles(request));
+        if (request) resolve(readFiles(request.files, request.options));
         pending.delete(id);
       }
     };
@@ -31,19 +33,19 @@ function getWorker(): Worker | null {
   return worker;
 }
 
-const inFlight = new Map<number, FileInput[]>();
+const inFlight = new Map<number, { files: FileInput[]; options: Options }>();
 
-/** Reads files in a Web Worker when available, otherwise on the main thread. */
-export function readFilesAsync(files: FileInput[]): Promise<FileResult[]> {
+/** Reads files in a Web Worker when available, otherwise on the main thread. `options` are those of `readFiles`. */
+export function readFilesAsync(files: FileInput[], options?: Options): Promise<FileResult[]> {
   const w = getWorker();
-  if (!w) return Promise.resolve(readFiles(files));
+  if (!w) return Promise.resolve(readFiles(files, options));
   const id = nextRequest++;
-  inFlight.set(id, files);
+  inFlight.set(id, { files, options });
   return new Promise((resolve) => {
     pending.set(id, (results) => {
       inFlight.delete(id);
       resolve(results);
     });
-    w.postMessage({ id, files });
+    w.postMessage({ id, files, options });
   });
 }

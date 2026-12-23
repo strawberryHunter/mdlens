@@ -13,7 +13,7 @@ import type { FigureSpec } from "./lib/figure";
 import { distributionOf, panelToDistribution, panelToFigure } from "./lib/figureData";
 import { distributionCsv } from "./lib/export";
 import { ACCEPT } from "./lib/formats/detect";
-import { toFileInput, type FileInput } from "./lib/readFiles";
+import { toFileInput } from "./lib/readFiles";
 import { readFilesAsync } from "./lib/readFilesClient";
 import { summarize, type Summary } from "./lib/stats";
 import { dimensionOf } from "./lib/units";
@@ -21,6 +21,12 @@ import { buildCatalog, buildPanels, loadFile, PALETTE, type Category, type Loade
 import { PRESETS, useSettings, useTheme } from "./settings";
 
 let nextId = 0;
+
+/** A file as it was given. */
+interface Source {
+  name: string;
+  file: Blob;
+}
 const CREDIT = `MDLens v${__APP_VERSION__} (https://strawberryhunter.github.io/mdlens/)`;
 
 export default function App() {
@@ -28,6 +34,9 @@ export default function App() {
   // Latest files, also between renders: loads finish asynchronously and may overlap.
   const filesRef = useRef(files);
   filesRef.current = files;
+  // The files behind each run that was joined from several, so that it can be split again.
+  // They are references: the bytes stay on disk until they are read once more.
+  const joinedFrom = useRef(new Map<string, Source[]>());
   const [busy, setBusy] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [settings, set] = useSettings();
@@ -61,20 +70,37 @@ export default function App() {
   const catalog = useMemo(() => buildCatalog(files), [files]);
   const units = settings.units;
 
-  async function load(incoming: FileInput[]) {
-    setBusy((b) => b + incoming.length);
+  /**
+   * Reads files and adds them. Files that are consecutive pieces of one run are joined into one;
+   * with `split` (the id of such a run) they are read one by one instead and take its place.
+   * Says whether anything was added. Throws when a file cannot be read from disk.
+   */
+  async function load(sources: Source[], split?: string): Promise<boolean> {
+    setBusy((b) => b + sources.length);
     try {
-      const results = await readFilesAsync(incoming);
+      const incoming = await Promise.all(sources.map((s) => toFileInput(s.name, s.file)));
+      const results = await readFilesAsync(incoming, { join: split === undefined });
       const rejected = results.flatMap((r) => (r.ok ? [] : [`${r.name}: ${r.error}`]));
-      if (rejected.length) setNotice(`Skipped ${rejected.join("; ")}`);
+      const joined = results.flatMap((r) => (r.ok && r.parts ? [`${r.parts.length} files into one run (${r.name})`] : []));
+      const messages = [joined.length ? `Joined ${joined.join(", ")}` : "", rejected.length ? `Skipped ${rejected.join("; ")}` : ""].filter(Boolean);
+      if (messages.length) setNotice(messages.join(". "));
       const prev = filesRef.current;
-      const added = results.flatMap((r, i) =>
-        r.ok ? [loadFile(`f${nextId++}`, r.name, r.dataset, PALETTE[(prev.length + i) % PALETTE.length], r.analysis)] : [],
-      );
-      if (!added.length) return;
+      const at = split === undefined ? -1 : prev.findIndex((f) => f.id === split);
+      // The run was removed while its files were being read again: there is nothing to replace.
+      if (split !== undefined && at < 0) return false;
+      // A run that is split gives its colour to its first file; the others take new ones.
+      const colour = (i: number) => (at >= 0 && i === 0 ? prev[at].color : PALETTE[(prev.length - (at >= 0 ? 1 : 0) + i) % PALETTE.length]);
+      const added = results.flatMap((r, i) => {
+        if (!r.ok) return [];
+        const file = loadFile(`f${nextId++}`, r.name, r.dataset, colour(i), r.analysis);
+        if (!r.parts) return [file];
+        joinedFrom.current.set(file.id, r.parts.map((k) => sources[k]));
+        return [{ ...file, parts: r.parts.map((k) => sources[k].name) }];
+      });
+      if (!added.length) return false;
       // Opening files from the guide goes back to the app to show them.
       if (window.location.hash.startsWith("#guide")) window.location.hash = "";
-      const next = [...prev, ...added];
+      const next = at >= 0 ? [...prev.slice(0, at), ...added, ...prev.slice(at + 1)] : [...prev, ...added];
       filesRef.current = next;
       setFiles(next);
       // The samples sit below the drop zone: without this the first figure opens scrolled out of view.
@@ -85,15 +111,32 @@ export default function App() {
       const minimisation = added.every((f) => f.dataset.engine === "GROMACS" && f.dataset.xName === "Step");
       const first = (minimisation ? catalog.find((e) => e.name === "Potential energy" && !e.constant) : undefined) ?? catalog.find((e) => !e.constant);
       if (first) setSelected((sel) => (sel.length ? sel : [first.key]));
+      return true;
     } finally {
-      setBusy((b) => b - incoming.length);
+      setBusy((b) => b - sources.length);
     }
+  }
+
+  /** Shows the files of a joined run one by one again. */
+  async function splitRun(id: string) {
+    const sources = joinedFrom.current.get(id);
+    if (!sources) return;
+    // Taken out while the files are read, so that a second click does nothing; put back if the run stays.
+    joinedFrom.current.delete(id);
+    let done = false;
+    try {
+      done = await load(sources, id);
+    } catch (err) {
+      console.error("Failed to read the files of a joined run again", err);
+      setNotice(`Could not read the files again (${(err as Error).message}). Add them again to see them one by one.`);
+    }
+    if (!done && filesRef.current.some((f) => f.id === id)) joinedFrom.current.set(id, sources);
   }
 
   async function loadFileList(list: FileList | null) {
     if (!list?.length) return;
     try {
-      await load(await Promise.all([...list].map((f) => toFileInput(f.name, f))));
+      await load([...list].map((file) => ({ name: file.name, file })));
     } catch (err) {
       console.error("Failed to read files", err);
       setNotice(`Could not read the files: ${(err as Error).message}`);
@@ -107,7 +150,7 @@ export default function App() {
         names.map(async (name) => {
           const res = await fetch(`${base}samples/${name}`);
           if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
-          return toFileInput(name, await res.blob());
+          return { name, file: await res.blob() };
         }),
       );
       await load(fetched);
@@ -118,6 +161,7 @@ export default function App() {
   }
 
   function reset() {
+    joinedFrom.current.clear();
     setFiles([]);
     setSelected([]);
   }
@@ -299,7 +343,11 @@ export default function App() {
             files={files}
             prefs={units}
             onUpdate={(id, patch) => setFiles((fs) => fs.map((f) => (f.id === id ? { ...f, ...patch } : f)))}
-            onRemove={(id) => setFiles((fs) => fs.filter((f) => f.id !== id))}
+            onRemove={(id) => {
+              joinedFrom.current.delete(id);
+              setFiles((fs) => fs.filter((f) => f.id !== id));
+            }}
+            onSplit={splitRun}
             onAdd={() => inputRef.current?.click()}
             onClear={reset}
           />

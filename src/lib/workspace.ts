@@ -22,6 +22,8 @@ export interface LoadedFile {
   color: string;
   visible: boolean;
   dataset: Dataset;
+  /** Names of the files this run was joined from, in time order; absent for a single file. */
+  parts?: string[];
   /** Parser notes plus what loading found (e.g. where the run became unstable). */
   notes: string[];
   /** x value (recorded units) where the run became unstable; frames from here on are left out of statistics. */

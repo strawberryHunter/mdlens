@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Info, Plus, X } from "lucide-react";
+import { Eye, EyeOff, Info, Plus, Split, X } from "lucide-react";
 import { fmt } from "../lib/format";
 import type { UnitPrefs } from "../lib/units";
 import { timeAxis, type LoadedFile } from "../lib/workspace";
@@ -22,6 +22,7 @@ export function FileRail({
   prefs,
   onUpdate,
   onRemove,
+  onSplit,
   onAdd,
   onClear,
   className,
@@ -30,6 +31,8 @@ export function FileRail({
   prefs: UnitPrefs;
   onUpdate: (id: string, patch: Partial<LoadedFile>) => void;
   onRemove: (id: string) => void;
+  /** Shows the files of a joined run one by one again. */
+  onSplit: (id: string) => void;
   onAdd: () => void;
   onClear: () => void;
   className?: string;
@@ -81,6 +84,17 @@ export function FileRail({
                 {f.dataset.quantities.length} quantities{span(f, prefs) && ` · ${span(f, prefs)}`}
               </span>
             </div>
+            {f.parts && (
+              <button
+                type="button"
+                onClick={() => onSplit(f.id)}
+                title={`Show these files one by one again:\n${f.parts.join("\n")}`}
+                className="mt-1 flex items-center gap-1 rounded-md py-0.5 pr-1.5 text-[11px] font-medium text-accent hover:underline"
+                style={{ marginLeft: 22 }}
+              >
+                <Split className="size-3 shrink-0" /> Split into {f.parts.length} files
+              </button>
+            )}
             {f.notes.map((n) => (
               <p key={n} className="mt-1 flex gap-1 text-[11px] leading-snug text-warn" style={{ paddingLeft: 22 }}>
                 <Info className="mt-px size-3 shrink-0" /> {n}

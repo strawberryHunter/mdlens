@@ -29,6 +29,56 @@ describe("readFiles", () => {
   });
 });
 
+describe("readFiles: files of one run", () => {
+  // A GROMACS run written in three parts of 2 ps (mdrun -noappend), a frame every 0.1 ps.
+  const part = (n: number) => ({ name: `gmx_run.part000${n}.edr`, text: "", bytes: sampleBytes(`gmx_run.part000${n}.edr`).slice().buffer as ArrayBuffer });
+
+  it("joins them into one result in the place of the first, analysed as one series", () => {
+    const results = readFiles([part(3), sample("namd_equil.log"), { name: "notes.txt", text: "just words\n" }, part(1), part(2)]);
+    expect(results.map((r) => [r.ok, r.name])).toEqual([
+      [true, "gmx_run"],
+      [true, "namd_equil.log"],
+      [false, "notes.txt"],
+    ]);
+    const [run, namd] = results;
+    if (!run.ok || !namd.ok) throw new Error("expected two files with data");
+    // Where the parts are in the list that was given, in time order.
+    expect(run.parts).toEqual([3, 4, 0]);
+    expect(namd.parts).toBeUndefined();
+    expect(run.dataset.quantities).toHaveLength(39);
+    const time = run.dataset.quantities[0].x;
+    expect([time.length, time[0], time[time.length - 1]]).toEqual([61, 0, 6]); // ps
+    expect(run.analysis.notes[0]).toBe(
+      "3 files of one run are joined in time order: gmx_run.part0001.edr → gmx_run.part0002.edr → gmx_run.part0003.edr. 2 frames that a file and its continuation both hold are kept once, from the earlier file.",
+    );
+    // The statistics are those of the joined series, not of one part.
+    expect(run.analysis.summaries).toEqual(analyzeDataset(run.dataset).summaries);
+    const alone = readFiles([part(1)])[0];
+    if (!alone.ok) throw new Error("part 1 failed");
+    expect(alone.name).toBe("gmx_run.part0001.edr");
+    expect(alone.dataset.quantities[0].x).toHaveLength(21);
+    expect(run.analysis.summaries[0].n).toBeGreaterThan(alone.analysis.summaries[0].n);
+  });
+
+  it("keeps one result per file when asked to", () => {
+    const results = readFiles([part(2), part(1), part(3)], { join: false });
+    expect(results.map((r) => [r.ok, r.name, r.ok && r.parts, r.ok && r.dataset.quantities[0].x.length])).toEqual([
+      [true, "gmx_run.part0002.edr", undefined, 21],
+      [true, "gmx_run.part0001.edr", undefined, 21],
+      [true, "gmx_run.part0003.edr", undefined, 21],
+    ]);
+  });
+
+  it("does not join a part with a file of another kind from the same run", () => {
+    // The energy file and the log of one run hold the same times but not the same quantities.
+    const results = readFiles([{ name: "gmx_ener.edr", text: "", bytes: sampleBytes("gmx_ener.edr").slice().buffer as ArrayBuffer }, sample("gmx_md.log")]);
+    expect(results.map((r) => [r.ok, r.name, r.ok && r.parts])).toEqual([
+      [true, "gmx_ener.edr", undefined],
+      [true, "gmx_md.log", undefined],
+    ]);
+  });
+});
+
 describe("binaryHint", () => {
   it("says that an energy file is read from its bytes", () => {
     expect(binaryHint("ener.edr")).toBe("binary GROMACS energy file; it is read from its bytes, which were not given");
@@ -123,6 +173,12 @@ describe("readFilesAsync", () => {
     expect(typeof Worker).toBe("undefined");
     const [r] = await readFilesAsync([sample("charmm_dyn.out")]);
     expect(r.ok && r.dataset.engine).toBe("CHARMM");
+  });
+
+  it("passes the options on", async () => {
+    const part = (n: number) => ({ name: `gmx_run.part000${n}.edr`, text: "", bytes: sampleBytes(`gmx_run.part000${n}.edr`).slice().buffer as ArrayBuffer });
+    expect((await readFilesAsync([part(1), part(2)])).map((r) => r.name)).toEqual(["gmx_run"]);
+    expect((await readFilesAsync([part(1), part(2)], { join: false })).map((r) => r.name)).toEqual(["gmx_run.part0001.edr", "gmx_run.part0002.edr"]);
   });
 });
 

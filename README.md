@@ -19,6 +19,7 @@ MDLens reads output from GROMACS, NAMD, OpenMM, CHARMM, LAMMPS, AMBER and PLUMED
 - **Overview at a glance.** Every quantity gets a card with its production mean, a sparkline and an equilibration status ("Equilibrated at 0.192 ns", "Still relaxing at > 50% of run").
 - **Figures for papers.** 1-column (3.3 in), 2-column (7 in), square and 16:9 presets; stacked panels with a, b, c labels; colour-blind-safe palette; legend placed where it hides the least data. Export SVG (physical size in inches), PNG at 300/600 dpi with DPI metadata (pastes into PowerPoint at the right size), clipboard, or CSV.
 - **Replicas.** Overlay files, or combine them into a mean ± SD band.
+- **Runs in pieces, joined.** A run continued into new files (`md.part0002.edr`, `step5_1` … `step5_10`) becomes one series when its files are dropped together: time order is worked out from the files, every frame is kept once by the rule `gmx eneconv` applies, and the statistics cover the whole run. One click splits it into its files again.
 
 ## Supported formats
 
@@ -53,6 +54,8 @@ Every frame is a candidate start, as in pymbar, for runs of up to 2000 frames; l
 
 The GROMACS energy-file reader is checked against `gmx energy -dp`, which prints twelve decimals: the sample `public/samples/gmx_ener.edr` is the energy file of a real 50 ps water-box run (GROMACS 2024.5, inputs in `validation/gromacs_log/`), and all 19,539 values MDLens reads from it (39 terms × 501 frames) equal the `gmx energy` output in every printed digit (`src/lib/formats/gromacsEdr.test.ts`). The same test compares the energy file with the run log of that run. Before release the comparison was repeated on 2,284 further energy files (2,274 from real dynamics and minimisation runs, and ten test files of the pyedr package covering file versions 2 to 4, double precision and free-energy blocks): 205,589,154 values, none different; the 6,192 values in double-precision files were compared after rounding to single precision, because the `gmx` used for the comparison is a mixed-precision build that prints them so. To run the comparison on your own file: `npm run compare-edr -- ener.edr energy.xvg`.
 
+Joining the files of one run is checked against `gmx eneconv` (GROMACS 2024.5): the sample `public/samples/gmx_run.part0001.edr` to `.part0003.edr` is a water-box run written in three parts with `mdrun -noappend`, and the 61 frames × 39 terms MDLens joins from them, given out of order, are identical to the file `gmx eneconv` writes (`src/lib/joinRuns.test.ts`). Before release the same was done with every folder of energy files at hand, each dropped as a whole (441 folders, 2,275 files): 757 files were joined into 96 runs of 2 to 20 files, all in the order of the numbers in their names, none ambiguous; 8 of the runs had been restarted from a checkpoint before the end of a file. Time and all 149,900,639 values of the joined runs equal the `gmx eneconv` output of the same files. `gmx eneconv` keeps the frame two files share from the earlier file (its help text says the later one), and so does MDLens: pressure and virial of that frame are recomputed at a restart and differ between the two files.
+
 The GROMACS run-log reader is checked against `gmx energy`: the sample `public/samples/gmx_md.log` is a real 50 ps water-box run (GROMACS 2024.5, inputs in `validation/gromacs_log/`), and all 5,511 values read from the log equal the `.edr` values to the six digits the log prints (`src/lib/formats/gromacsLog.test.ts`). To run the same comparison on your own run: `npm run compare-log -- md.log energy.xvg`.
 
 `validation/messy/` holds damaged files (a LAMMPS run that lost atoms, a truncated log, AMBER fields printed as `*****`, an AMBER TI run that turns to NaN, cut-off NAMD and CHARMM logs, an OpenMM CSV with a restart in the middle, an `.xvg` with a crash message, a GROMACS log that was killed, continued from its checkpoint and killed again, a GROMACS energy file cut inside its last frame, and one with the hole of zeros that a crash leaves, at which `gmx energy` stops). Each must load, and the parser must say what it skipped; see `src/lib/formats/messy.test.ts`.
@@ -82,6 +85,7 @@ The parsing, unit and statistics code in `src/lib` has no DOM dependency and is 
 src/lib/formats/   engine parsers and detection
 src/lib/units.ts   unit normalisation and conversion
 src/lib/stats.ts   equilibration detection, statistical inefficiency, LTTB downsampling
+src/lib/joinRuns.ts   files of one run joined in time order
 src/lib/workspace.ts  quantities across files, figure panels
 src/lib/figure.ts  SVG figure with stacked panels
 src/lib/export.ts  SVG / PNG (with DPI) / CSV export

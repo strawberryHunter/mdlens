@@ -5,6 +5,7 @@ import { ENGINE_COLORS } from "./ui";
 export const SAMPLES: { engine: Engine | "Compare"; label: string; files: string[] }[] = [
   { engine: "GROMACS", label: "energy file (.edr)", files: ["gmx_ener.edr"] },
   { engine: "GROMACS", label: "md.log", files: ["gmx_md.log"] },
+  { engine: "GROMACS", label: "run in 3 parts", files: ["gmx_run.part0001.edr", "gmx_run.part0002.edr", "gmx_run.part0003.edr"] },
   { engine: "GROMACS", label: "3 RMSD replicas", files: ["rmsd_rep1.xvg", "rmsd_rep2.xvg", "rmsd_rep3.xvg"] },
   { engine: "NAMD", label: "equilibration log", files: ["namd_equil.log"] },
   { engine: "OpenMM", label: "state data CSV", files: ["openmm_prod.csv"] },
