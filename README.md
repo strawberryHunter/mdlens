@@ -28,12 +28,12 @@ MDLens reads output from GROMACS, NAMD, OpenMM, CHARMM, LAMMPS, AMBER and PLUMED
 | GROMACS | energy file `.edr` | read directly, with no `gmx energy` step: every term mdrun saved (energies, temperature, pressure, box, volume, density, pressure and virial tensors) at `nstenergy` intervals, with the units the file states; GROMACS 4.0 and later, single and double precision; minimisations are plotted against the step; a file cut off or damaged by a crash is read as far as its frames are whole |
 | GROMACS | run log `md.log` | every energy term, temperature and pressure at `nstlog` intervals; minimisation logs are plotted against the step; box, volume and density are only in the `.edr` |
 | GROMACS | `.xvg` from `gmx energy`, `rms`, `rmsf`, `gyrate`, `sasa`, … | Grace escapes (`nm\S2\N`, `\xD\f{}G`) rendered as nm², ΔG; `xydy` error columns |
-| NAMD | standard output (`ETITLE:` / `ENERGY:`) | time from `TIMESTEP` |
-| OpenMM | `StateDataReporter` CSV or tab-separated logs | includes CHARMM-GUI `openmm_run.py` output |
-| CHARMM | dynamics output (`DYNA>` lines) | fixed-width numbers that run together; restarted runs joined |
-| LAMMPS | `log.lammps` thermo output (one/custom) | units from the `units` style; multiple runs merged |
-| AMBER | `mdout` (sander / pmemd) | averages and fluctuations blocks skipped |
-| PLUMED | `COLVAR`, `HILLS` | `#! FIELDS` header |
+| NAMD | standard output (`ETITLE:` / `ENERGY:`) | time from `TIMESTEP`; `nan` and `inf` of a run that blew up are shown as gaps |
+| OpenMM | `StateDataReporter` output with any separator | includes CHARMM-GUI `openmm_run.py` output; without a time column the x axis is the step, and without that the frame number |
+| CHARMM | dynamics output (`DYNA>` lines) | fixed-width numbers that run together; fields printed as `*****` shown as gaps; restarted runs joined |
+| LAMMPS | `log.lammps` thermo output (`thermo_style` one, custom, multi and yaml) | units from the `units` style; multiple runs merged; other output between thermo rows (SHAKE statistics, `fix print`) is stepped over and counted; when the timestep changes between runs, time goes on from the end of the run before, as in LAMMPS |
+| AMBER | `mdout` (sander / pmemd) of dynamics and minimisations | averages and fluctuations blocks skipped; minimisations are plotted against the step; TI output: region 1 |
+| PLUMED | `COLVAR`, `HILLS`, grids such as `fes.dat` | `#! FIELDS` header; `nan` and `inf` shown as gaps |
 | Any | CSV, TSV or whitespace tables, cpptraj `.dat`, LAMMPS `fix ave/time` | names from the header or last comment line |
 
 ## Validation
@@ -58,6 +58,28 @@ Joining the files of one run is checked against `gmx eneconv` (GROMACS 2024.5): 
 
 The GROMACS run-log reader is checked against `gmx energy`: the sample `public/samples/gmx_md.log` is a real 50 ps water-box run (GROMACS 2024.5, inputs in `validation/gromacs_log/`), and all 5,511 values read from the log equal the `.edr` values to the six digits the log prints (`src/lib/formats/gromacsLog.test.ts`). To run the same comparison on your own run: `npm run compare-log -- md.log energy.xvg`.
 
+The readers of the other engines are checked the same way. Every file is read by MDLens and by another reader, and each value must be the same number, not a close one (`npm run compare-engines`; the other readers are in `validation/engines/reference.py` and work on the text of the file alone):
+
+| Engine | Other reader | Files | Values | Different |
+|---|---|---|---|---|
+| AMBER | `mdoutanalyzer` of AmberTools 24 | 78 pmemd outputs of real projects (72 dynamics, 6 minimisations) and 8 sander runs made for the check (implicit and explicit solvent, NPT, restraints, QM/MM, minimisation) | 1,341,281 | 0 |
+| AMBER, TI output | a second reader written for the check | 106 outputs of the [alchemtest](https://github.com/alchemistry/alchemtest) data set and the 3 AMBER files of this repository | 1,603,256 | 0 |
+| LAMMPS | `LogFile`, the log reader that comes with LAMMPS | 1,614 logs of the `examples` folder of LAMMPS | 2,510,451 | 323, in 6 logs |
+| PLUMED | `plumed.read_as_pandas` | 2,730 reference files of the PLUMED regression tests | 5,398,328 | 778, in 2 files |
+| OpenMM | `pandas.read_csv` | 23 state data files (21 of real runs) and 13 written by OpenMM 8.1 with other separators and columns | 53,302 | 0 |
+| NAMD | a second reader written for the check | 89 logs: 13 of the NAMD tutorials, 74 from public repositories (NAMD 2.6 to 3.1 alpha) and the 2 of this repository | 310,345 | 0 |
+| CHARMM | a second reader written for the check | 9 outputs (7 of real runs, CHARMM c47) | 32,454 | 0 |
+
+What the numbers leave out, and what differed:
+
+- **LAMMPS.** The 323 values were each traced to the other reader: it takes the numeric lines of SHAKE statistics for thermo rows (2 logs), appends a run twice (3 logs) and leaves out a last run that did not finish (1 log). It could not read 35 of the logs at all (MDLens reads 14 of them), and 8,244 values in 60 logs are in tables it does not read, so nothing checks those. The time axis was checked in 1,555 logs, against the Time column where the log has one and otherwise against step × timestep worked out from the other reader's steps: it is the same in 1,547 (in 103 of them after joining runs whose step counter was reset). The other 8 are the 6 logs above and 2 that change their `units` style halfway, for which there is no single time axis (MDLens says so).
+- **PLUMED.** The 778 values are in 2 `HILLS` files that change their columns halfway: MDLens shows the larger part and reports how many lines it left out. PLUMED's reader could not read 194 of the 3,213 files with a `#! FIELDS` line (MDLens reads them; nothing checks them), and 285 files hold a single row or a single column, which MDLens does not plot.
+- **NAMD and CHARMM.** No reader of the engine itself was at hand. The second reader splits the lines another way (at white space under the `ETITLE` names; into fixed-width fields), so it catches a column read wrongly, but it rests on the same reading of the format. A CHARMM field printed as asterisks did not occur in any file; it is covered by a test written from the format.
+- **AMBER.** Not shown, by choice: the MBAR energies of TI output, the soft-core (`SC_`) terms and the breakdown of NMR restraints.
+- A column whose values are all the same as another one's (all zero, say) can be lined up with either; the count of equal values does not depend on it.
+
+To run it on your own files (one path per line in `list.txt`): `python validation/engines/reference.py lammps list.txt ref/`, then `npm run compare-engines -- lammps list.txt ref/`. The engines are `amber`, `amber-simple`, `lammps`, `plumed`, `openmm`, `namd` and `charmm`; the first lines of `reference.py` say what each needs.
+
 `validation/messy/` holds damaged files (a LAMMPS run that lost atoms, a truncated log, AMBER fields printed as `*****`, an AMBER TI run that turns to NaN, cut-off NAMD and CHARMM logs, an OpenMM CSV with a restart in the middle, an `.xvg` with a crash message, a GROMACS log that was killed, continued from its checkpoint and killed again, a GROMACS energy file cut inside its last frame, and one with the hole of zeros that a crash leaves, at which `gmx energy` stops). Each must load, and the parser must say what it skipped; see `src/lib/formats/messy.test.ts`.
 
 ## Browsers
@@ -81,6 +103,7 @@ npm run render -- out.svg "Temperature" a.log b.csv # render a figure from the c
 npm run samples                                    # regenerate the synthetic files in public/samples
 npm run compare-log -- md.log energy.xvg           # GROMACS log against gmx energy output of the same run
 npm run compare-edr -- ener.edr energy.xvg         # GROMACS energy file against gmx energy -dp output of the same file
+npm run compare-engines -- lammps list.txt ref/    # another engine's files against another reader (see Validation)
 ```
 
 The parsing, unit and statistics code in `src/lib` has no DOM dependency and is covered by tests; `src/components` is the React UI (Tailwind CSS). Figures are drawn with [Observable Plot](https://observablehq.com/plot/).
