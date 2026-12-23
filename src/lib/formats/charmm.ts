@@ -1,4 +1,4 @@
-import { columnsToQuantities, joinSegments, numbersIn, type Column, type Dataset } from "../dataset";
+import { columnsToQuantities, joinSegments, type Column, type Dataset } from "../dataset";
 
 const KCAL = "kcal/mol";
 
@@ -35,6 +35,26 @@ const NAMES: Record<string, [string, string]> = {
   VOLUME: ["Volume", "Å³"],
 };
 
+// A field of a DYNA line: a number (they can run together), NaN, or the asterisks Fortran
+// prints when a value does not fit.
+const FIELD = /\*+|nan|[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eEdD][-+]?\d+)?/gi;
+const FIELD_WIDTH = 13;
+
+/** The values of a DYNA line; `overflows` counts the fields printed as asterisks. */
+export function fieldsIn(s: string): { values: number[]; overflows: number } {
+  const values: number[] = [];
+  let overflows = 0;
+  for (const token of s.match(FIELD) ?? []) {
+    if (token[0] === "*") {
+      // Neighbouring fields that both overflow form one run of asterisks.
+      const fields = Math.max(1, Math.round(token.length / FIELD_WIDTH));
+      overflows += fields;
+      for (let i = 0; i < fields; i++) values.push(NaN);
+    } else values.push(/nan/i.test(token) ? NaN : Number(token.replace(/[dD]/, "e")));
+  }
+  return { values, overflows };
+}
+
 /**
  * CHARMM output: `DYNA <GROUP>:` header lines name the fields of the matching
  * `DYNA <GROUP>>` lines; a plain `DYNA>` line starts a new frame. AVER/FLUC lines are ignored.
@@ -46,6 +66,7 @@ export function parseCharmmOut(text: string): Dataset {
   const seen = new Set<string>();
   let current: Map<string, number> | null = null;
   let unnamed = 0;
+  let overflows = 0;
 
   for (const line of text.split(/\r?\n/)) {
     let m = line.match(/^DYNA ([A-Z]+):\s+(.*)$/);
@@ -66,7 +87,8 @@ export function parseCharmmOut(text: string): Dataset {
       frames.push(current);
     }
     if (!current) continue;
-    const values = numbersIn(m[2]);
+    const { values, overflows: inLine } = fieldsIn(m[2]);
+    overflows += inLine;
     names.forEach((name, i) => {
       if (i >= values.length) return;
       const key = group ? `${group}:${name}` : name;
@@ -82,6 +104,7 @@ export function parseCharmmOut(text: string): Dataset {
   const x = frames.map((f) => f.get("Time") ?? NaN);
   const runs = joinSegments(x);
   if (runs > 1) notes.push(`${runs} dynamics runs found; they are joined end to end.`);
+  if (overflows) notes.push(`${overflows} value${overflows === 1 ? " printed as ***** (field overflow) is" : "s printed as ***** (field overflow) are"} shown as missing.`);
   if (unnamed) notes.push(`${unnamed} DYNA line${unnamed === 1 ? "" : "s"} without a matching "DYNA …:" header ${unnamed === 1 ? "was" : "were"} skipped.`);
 
   const columns: Column[] = order
