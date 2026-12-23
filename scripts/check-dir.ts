@@ -4,10 +4,11 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { findInstability } from "../src/lib/dataset";
 import { parseFile } from "../src/lib/formats/detect";
+import { parseGromacsEdr } from "../src/lib/formats/gromacsEdr";
 
 const root = process.argv[2] ?? ".";
 const MAX_BYTES = 200 * 1024 * 1024;
-const CANDIDATE = /\.(xvg|log|out|mdout|csv|dat|colvar)$|^log\.lammps|^COLVAR|^mdout/i;
+const CANDIDATE = /\.(xvg|edr|log|out|mdout|csv|dat|colvar)$|^log\.lammps|^COLVAR|^mdout/i;
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -29,7 +30,7 @@ for (const path of walk(root)) {
   const rel = relative(root, path);
   if (statSync(path).size > MAX_BYTES) continue;
   try {
-    const d = parseFile(path, readFileSync(path, "utf8"));
+    const d = /\.edr$/i.test(path) ? parseGromacsEdr(readFileSync(path)) : parseFile(path, readFileSync(path, "utf8"));
     // Generic tables found in arbitrary .log/.out files are noise, not MD output.
     if (d.engine === "Table" && !/\.(csv|dat)$/i.test(path)) continue;
     if (!d.quantities.length) {

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { loadFile } from "../workspace";
 import { parseFile } from "./detect";
+import { parseGromacsEdr, readEdr } from "./gromacsEdr";
 
 const read = (name: string) => readFileSync(new URL(`../../../validation/messy/${name}`, import.meta.url), "utf8");
 
@@ -23,6 +24,33 @@ describe("messy example files", () => {
     expect(d.quantities.length).toBeGreaterThan(0);
     expect(d.quantities[0].x).toHaveLength(frames);
     for (const pattern of notes) expect(d.notes.join("\n")).toMatch(pattern);
+  });
+
+  it("keeps the 61 complete frames of an energy file cut inside its last frame", () => {
+    const d = parseGromacsEdr(readFileSync(new URL("../../../validation/messy/gromacs_cut.edr", import.meta.url)));
+    expect(d.engine).toBe("GROMACS");
+    expect(d.quantities).toHaveLength(39);
+    expect(d.quantities[0].x).toHaveLength(61);
+    expect(d.notes).toEqual(["1 energy frame at the end is cut off (the run stopped while writing it, or is still running) and was left out."]);
+  });
+
+  it("reads past the hole a crash left in an energy file, and every frame it reads is a frame of the intact run", () => {
+    const hole = readEdr(readFileSync(new URL("../../../validation/messy/gromacs_hole.edr", import.meta.url)));
+    const intact = readEdr(readFileSync(new URL("../../../validation/messy/gromacs_cut.edr", import.meta.url)));
+    // 9,072 bytes of zeros and the 108 bytes left of the frame they run into; gmx energy stops at this hole.
+    expect(hole.skipped).toEqual([{ afterFrame: 20, bytes: 9180 }]);
+    expect(hole.steps).toHaveLength(45);
+    expect(hole.steps.slice(18, 22)).toEqual([3600, 3800, 7400, 7600]);
+    let checked = 0;
+    hole.steps.forEach((step, i) => {
+      const j = intact.steps.indexOf(step);
+      if (j < 0) return; // the intact copy lacks only its cut-off last frame
+      checked++;
+      hole.values.forEach((column, t) => expect(column[i]).toBe(intact.values[t][j]));
+    });
+    expect(checked).toBe(44);
+    const d = parseGromacsEdr(readFileSync(new URL("../../../validation/messy/gromacs_hole.edr", import.meta.url)));
+    expect(d.notes).toEqual(["9,180 bytes are not readable energy frames (damage, such as the hole a crash leaves) and were skipped; they follow frame 20."]);
   });
 
   it("reads AMBER TI output once per step, keeps dV/dλ, and flags the blow-up", () => {

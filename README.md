@@ -24,7 +24,8 @@ MDLens reads output from GROMACS, NAMD, OpenMM, CHARMM, LAMMPS, AMBER and PLUMED
 
 | Engine | Files | Notes |
 |---|---|---|
-| GROMACS | run log `md.log` | every energy term, temperature and pressure at `nstlog` intervals, with no `gmx energy` step; minimisation logs are plotted against the step; box, volume and density are only in the `.edr` |
+| GROMACS | energy file `.edr` | read directly, with no `gmx energy` step: every term mdrun saved (energies, temperature, pressure, box, volume, density, pressure and virial tensors) at `nstenergy` intervals, with the units the file states; GROMACS 4.0 and later, single and double precision; minimisations are plotted against the step; a file cut off or damaged by a crash is read as far as its frames are whole |
+| GROMACS | run log `md.log` | every energy term, temperature and pressure at `nstlog` intervals; minimisation logs are plotted against the step; box, volume and density are only in the `.edr` |
 | GROMACS | `.xvg` from `gmx energy`, `rms`, `rmsf`, `gyrate`, `sasa`, … | Grace escapes (`nm\S2\N`, `\xD\f{}G`) rendered as nm², ΔG; `xydy` error columns |
 | NAMD | standard output (`ETITLE:` / `ENERGY:`) | time from `TIMESTEP` |
 | OpenMM | `StateDataReporter` CSV or tab-separated logs | includes CHARMM-GUI `openmm_run.py` output |
@@ -50,9 +51,11 @@ Statistics are checked against [pymbar](https://github.com/choderalab/pymbar) 4.
 
 Every frame is a candidate start, as in pymbar, for runs of up to 2000 frames; longer runs are evenly strided to 2000 frames (about 30 ms per series). `npm run validate` prints the comparison. `validation/make_reference.py` regenerates the reference values (`conda env create -f validation/environment.yml`).
 
+The GROMACS energy-file reader is checked against `gmx energy -dp`, which prints twelve decimals: the sample `public/samples/gmx_ener.edr` is the energy file of a real 50 ps water-box run (GROMACS 2024.5, inputs in `validation/gromacs_log/`), and all 19,539 values MDLens reads from it (39 terms × 501 frames) equal the `gmx energy` output in every printed digit (`src/lib/formats/gromacsEdr.test.ts`). The same test compares the energy file with the run log of that run. Before release the comparison was repeated on 2,284 further energy files (2,274 from real dynamics and minimisation runs, and ten test files of the pyedr package covering file versions 2 to 4, double precision and free-energy blocks): 205,589,154 values, none different; the 6,192 values in double-precision files were compared after rounding to single precision, because the `gmx` used for the comparison is a mixed-precision build that prints them so. To run the comparison on your own file: `npm run compare-edr -- ener.edr energy.xvg`.
+
 The GROMACS run-log reader is checked against `gmx energy`: the sample `public/samples/gmx_md.log` is a real 50 ps water-box run (GROMACS 2024.5, inputs in `validation/gromacs_log/`), and all 5,511 values read from the log equal the `.edr` values to the six digits the log prints (`src/lib/formats/gromacsLog.test.ts`). To run the same comparison on your own run: `npm run compare-log -- md.log energy.xvg`.
 
-`validation/messy/` holds damaged files (a LAMMPS run that lost atoms, a truncated log, AMBER fields printed as `*****`, an AMBER TI run that turns to NaN, cut-off NAMD and CHARMM logs, an OpenMM CSV with a restart in the middle, an `.xvg` with a crash message, a GROMACS log that was killed, continued from its checkpoint and killed again). Each must load, and the parser must say what it skipped; see `src/lib/formats/messy.test.ts`.
+`validation/messy/` holds damaged files (a LAMMPS run that lost atoms, a truncated log, AMBER fields printed as `*****`, an AMBER TI run that turns to NaN, cut-off NAMD and CHARMM logs, an OpenMM CSV with a restart in the middle, an `.xvg` with a crash message, a GROMACS log that was killed, continued from its checkpoint and killed again, a GROMACS energy file cut inside its last frame, and one with the hole of zeros that a crash leaves, at which `gmx energy` stops). Each must load, and the parser must say what it skipped; see `src/lib/formats/messy.test.ts`.
 
 ## Development
 
@@ -70,6 +73,7 @@ npm run check-dir -- ~/simulations                 # parse every MD file under a
 npm run render -- out.svg "Temperature" a.log b.csv # render a figure from the command line
 npm run samples                                    # regenerate the synthetic files in public/samples
 npm run compare-log -- md.log energy.xvg           # GROMACS log against gmx energy output of the same run
+npm run compare-edr -- ener.edr energy.xvg         # GROMACS energy file against gmx energy -dp output of the same file
 ```
 
 The parsing, unit and statistics code in `src/lib` has no DOM dependency and is covered by tests; `src/components` is the React UI (Tailwind CSS). Figures are drawn with [Observable Plot](https://observablehq.com/plot/).
@@ -85,7 +89,7 @@ src/lib/export.ts  SVG / PNG (with DPI) / CSV export
 
 ## Roadmap
 
-GROMACS `.edr` reading (box, volume and density without `gmx energy`), `.xpm` heat maps (free-energy landscapes, DSSP), session save/restore.
+`.xpm` heat maps (free-energy landscapes, DSSP), free-energy data from the `.edr` blocks, session save/restore.
 
 ## Contributing
 

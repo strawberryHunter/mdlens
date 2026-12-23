@@ -13,6 +13,7 @@
     "samples": "node scripts/make-samples.mjs",
     "check-dir": "vite-node scripts/check-dir.ts",
     "compare-log": "vite-node scripts/compare-gromacs-log.ts",
+    "compare-edr": "vite-node scripts/compare-gromacs-edr.ts",
     "render": "vite-node scripts/render.ts",
     "validate": "vite-node scripts/validate-reference.ts"
   },
