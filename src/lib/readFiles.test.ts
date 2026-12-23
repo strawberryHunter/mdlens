@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { binaryHint, MAX_QUANTITIES, readFiles, toFileInput } from "./readFiles";
+import { binaryHint, MAX_QUANTITIES, readFiles, skippedNotice, toFileInput } from "./readFiles";
 import { readFilesAsync } from "./readFilesClient";
 import { analyzeDataset, loadFile } from "./workspace";
 
@@ -26,6 +26,46 @@ describe("readFiles", () => {
       { ok: false, name: "notes.txt", error: "no data recognised" },
       { ok: false, name: "forces.xvg", error: `${MAX_QUANTITIES + 1} columns (per-atom output)` },
     ]);
+  });
+});
+
+describe("readFiles: empty files", () => {
+  it("says a file is empty instead of 'no data recognised'", () => {
+    expect(
+      readFiles([
+        { name: "empty.xvg", text: "" },
+        { name: "blank.log", text: "  \n\n" },
+      ]),
+    ).toEqual([
+      { ok: false, name: "empty.xvg", error: "the file is empty" },
+      { ok: false, name: "blank.log", error: "the file is empty" },
+    ]);
+  });
+
+  it("still names a binary file for what it is", () => {
+    expect(readFiles([{ name: "traj.xtc", text: "" }])[0]).toMatchObject({ ok: false, error: expect.stringContaining("binary GROMACS file (.xtc)") });
+  });
+});
+
+describe("skippedNotice", () => {
+  const skipped = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `f${i + 1}.txt`, error: "no data recognised" }));
+
+  it("is empty when nothing was skipped and one sentence for one file", () => {
+    expect(skippedNotice([])).toBe("");
+    expect(skippedNotice(skipped(1))).toBe("Skipped f1.txt: no data recognised");
+  });
+
+  it("lists several files one per line and counts the rest", () => {
+    expect(skippedNotice(skipped(3))).toBe("Skipped 3 files\nf1.txt: no data recognised\nf2.txt: no data recognised\nf3.txt: no data recognised");
+    expect(skippedNotice(skipped(7)).split("\n")).toEqual([
+      "Skipped 7 files",
+      "f1.txt: no data recognised",
+      "f2.txt: no data recognised",
+      "f3.txt: no data recognised",
+      "f4.txt: no data recognised",
+      "… and 3 more",
+    ]);
+    expect(skippedNotice(skipped(7), 2).split("\n")).toHaveLength(4);
   });
 });
 
@@ -151,7 +191,7 @@ describe("the GROMACS energy file sample", () => {
     expect(readFiles([{ name: "ener.edr", text: "", bytes: names.buffer }])).toEqual([
       { ok: false, name: "ener.edr", error: "could not be read (it lists 39 energy terms but holds no frame yet)" },
     ]);
-    expect(readFiles([{ name: "ener.edr", text: "", bytes: new ArrayBuffer(0) }])).toEqual([{ ok: false, name: "ener.edr", error: "could not be read (the file is empty)" }]);
+    expect(readFiles([{ name: "ener.edr", text: "", bytes: new ArrayBuffer(0) }])).toEqual([{ ok: false, name: "ener.edr", error: "the file is empty" }]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conversionFactor, DEFAULT_UNITS, dimensionOf, displayUnit, formatLabel, normalizeUnit, type UnitPrefs } from "./units";
+import { autoTimeUnit, conversionFactor, DEFAULT_UNITS, dimensionOf, displayUnit, formatLabel, normalizeUnit, type UnitPrefs } from "./units";
 
 describe("normalizeUnit", () => {
   it.each([
@@ -77,5 +77,19 @@ describe("helpers", () => {
     expect(formatLabel("RMSD", "Å")).toBe("RMSD (Å)");
     expect(formatLabel("Count", "")).toBe("Count");
     expect(formatLabel("", "kJ/mol")).toBe("(kJ/mol)");
+  });
+});
+
+describe("autoTimeUnit", () => {
+  it("picks the largest unit in which the run is at least 1 long", () => {
+    // Lengths in ps.
+    expect([0.2, 0.999].map(autoTimeUnit)).toEqual(["fs", "fs"]);
+    expect([1, 6, 50, 999.9].map(autoTimeUnit)).toEqual(["ps", "ps", "ps", "ps"]);
+    expect([1000, 2000, 200_000, 999_999].map(autoTimeUnit)).toEqual(["ns", "ns", "ns", "ns"]);
+    expect([1e6, 2.5e7].map(autoTimeUnit)).toEqual(["µs", "µs"]);
+  });
+
+  it("falls back to the default unit when there is no length", () => {
+    expect([0, -5, NaN].map(autoTimeUnit)).toEqual(["ns", "ns", "ns"]);
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Dataset } from "./dataset";
 import { DEFAULT_UNITS } from "./units";
 import { summarize } from "./stats";
-import { buildCatalog, buildPanels, isConstant, loadFile, scaleSummary, timeAxis } from "./workspace";
+import { buildCatalog, buildPanels, isConstant, loadFile, longestTimeSpanPs, scaleSummary, spanLabel, timeAxis, xSpan } from "./workspace";
 
 const namd: Dataset = {
   engine: "NAMD",
@@ -165,5 +165,51 @@ describe("isConstant", () => {
 
   it("is false as soon as one value differs", () => {
     expect(isConstant([0, 0, 1e-9])).toBe(false);
+  });
+});
+
+describe("length of a file", () => {
+  const series = (xUnit: string, x: number[], xName = "Time"): Dataset => ({
+    engine: "Table",
+    title: "",
+    xName,
+    xUnit,
+    quantities: [{ name: "Temperature", unit: "K", x, y: x.map(() => 300) }],
+    notes: [],
+  });
+
+  it("xSpan is the covered range in the recorded unit, also when x is not in order", () => {
+    expect(xSpan(series("ps", [10, 20, 60]))).toBe(50);
+    expect(xSpan(series("ps", [30, 5, 20]))).toBe(25);
+    expect(xSpan(series("ps", [7]))).toBe(0);
+    expect(xSpan(series("ps", [4, 4, 4]))).toBe(0);
+    expect(xSpan({ ...series("ps", []), quantities: [] })).toBe(0);
+  });
+
+  it("spanLabel states a time series in the unit its own length reads best in", () => {
+    expect(spanLabel(series("ps", [0, 50]))).toBe("50 ps");
+    expect(spanLabel(series("ps", [0, 6]))).toBe("6 ps");
+    expect(spanLabel(series("ps", [0, 1000]))).toBe("1 ns");
+    expect(spanLabel(series("ps", [100, 200_100]))).toBe("200 ns");
+    expect(spanLabel(series("ns", [0, 2500]))).toBe("2.5 µs");
+    expect(spanLabel(series("fs", [0, 500]))).toBe("500 fs");
+    expect(spanLabel(series("fs", [0, 2_000_000]))).toBe("2 ns");
+  });
+
+  it("spanLabel keeps other axes as recorded and says nothing without a length", () => {
+    expect(spanLabel(series("nm", [0, 3.5], "Distance"))).toBe("3.5 nm");
+    expect(spanLabel(series("", [1, 130], "Residue"))).toBe("129 Residue");
+    expect(spanLabel(series("ps", [5]))).toBe("");
+  });
+
+  it("longestTimeSpanPs is the longest visible time series, in ps", () => {
+    const file = (id: string, d: Dataset, visible = true) => ({ ...loadFile(id, `${id}.xvg`, d, "#000"), visible });
+    const short = file("a", series("ps", [0, 50]));
+    const long = file("b", series("ns", [0, 200]));
+    const profile = file("c", series("", [1, 9000], "Residue"));
+    expect(longestTimeSpanPs([short, long, profile])).toBe(200_000);
+    expect(longestTimeSpanPs([short, { ...long, visible: false }, profile])).toBe(50);
+    expect(longestTimeSpanPs([profile])).toBe(0);
+    expect(longestTimeSpanPs([])).toBe(0);
   });
 });

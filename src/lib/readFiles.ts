@@ -35,6 +35,18 @@ export function binaryHint(name: string): string | null {
 }
 
 /**
+ * What to tell the user about files that were not read: one file in one sentence, several as a
+ * list with one line per file, of which the first `limit` are named. Empty when nothing was skipped.
+ */
+export function skippedNotice(skipped: { name: string; error: string }[], limit = 4): string {
+  if (!skipped.length) return "";
+  if (skipped.length === 1) return `Skipped ${skipped[0].name}: ${skipped[0].error}`;
+  const lines = skipped.slice(0, limit).map((s) => `${s.name}: ${s.error}`);
+  const more = skipped.length - lines.length;
+  return [`Skipped ${skipped.length} files`, ...lines, ...(more > 0 ? [`… and ${more} more`] : [])].join("\n");
+}
+
+/**
  * Reads a dropped or fetched file the way its parser needs it: the bytes of a GROMACS energy
  * file, nothing of any other binary file (a trajectory can be gigabytes), the text of the rest.
  */
@@ -62,6 +74,7 @@ export function readFiles(files: FileInput[], options: { join?: boolean } = {}):
     try {
       const hint = bytes ? null : binaryHint(name);
       if (hint) return void (results[index] = { ok: false, name, error: hint });
+      if (bytes ? bytes.byteLength === 0 : !text.trim()) return void (results[index] = { ok: false, name, error: "the file is empty" });
       const dataset = bytes ? parseGromacsEdr(bytes) : parseFile(name, text);
       const n = dataset.quantities.length;
       if (!n) results[index] = { ok: false, name, error: "no data recognised" };

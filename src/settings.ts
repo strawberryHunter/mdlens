@@ -13,6 +13,8 @@ export interface Settings {
   /** Values over time, or their distribution over the production region. */
   view: "time" | "distribution";
   units: UnitPrefs;
+  /** The time unit follows the length of the longest run shown; `units.time` is used when this is off. */
+  timeAuto: boolean;
   widthIn: number;
   heightIn: number;
   fontPt: number;
@@ -42,6 +44,7 @@ const { id: _id, label: _label, title: _title, ...firstPreset } = PRESETS[0];
 export const DEFAULT_SETTINGS: Settings = {
   view: "time",
   units: DEFAULT_UNITS,
+  timeAuto: true,
   ...firstPreset,
   smooth: 0,
   showRaw: true,

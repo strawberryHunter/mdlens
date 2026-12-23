@@ -13,11 +13,11 @@ import type { FigureSpec } from "./lib/figure";
 import { distributionOf, panelToDistribution, panelToFigure } from "./lib/figureData";
 import { distributionCsv } from "./lib/export";
 import { ACCEPT } from "./lib/formats/detect";
-import { toFileInput } from "./lib/readFiles";
+import { skippedNotice, toFileInput } from "./lib/readFiles";
 import { readFilesAsync } from "./lib/readFilesClient";
 import { summarize, type Summary } from "./lib/stats";
-import { dimensionOf } from "./lib/units";
-import { buildCatalog, buildPanels, loadFile, PALETTE, type Category, type LoadedFile } from "./lib/workspace";
+import { autoTimeUnit, dimensionOf } from "./lib/units";
+import { buildCatalog, buildPanels, loadFile, longestTimeSpanPs, PALETTE, type Category, type LoadedFile } from "./lib/workspace";
 import { PRESETS, useSettings, useTheme } from "./settings";
 
 let nextId = 0;
@@ -68,7 +68,17 @@ export default function App() {
   }, [notice]);
 
   const catalog = useMemo(() => buildCatalog(files), [files]);
-  const units = settings.units;
+  // The time unit follows the longest run shown (50 ps in ps, 200 ns in ns) unless one was chosen by hand.
+  const units = useMemo(
+    () => (settings.timeAuto ? { ...settings.units, time: autoTimeUnit(longestTimeSpanPs(files)) } : settings.units),
+    [settings.timeAuto, settings.units, files],
+  );
+  // A manual range is typed in the time unit on screen; in another unit the same numbers mean another range.
+  useEffect(() => {
+    if (settings.from !== "" || settings.to !== "") set({ from: "", to: "" });
+    // Only a change of the unit clears the range, not typing it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [units.time]);
 
   /**
    * Reads files and adds them. Files that are consecutive pieces of one run are joined into one;
@@ -80,10 +90,9 @@ export default function App() {
     try {
       const incoming = await Promise.all(sources.map((s) => toFileInput(s.name, s.file)));
       const results = await readFilesAsync(incoming, { join: split === undefined });
-      const rejected = results.flatMap((r) => (r.ok ? [] : [`${r.name}: ${r.error}`]));
       const joined = results.flatMap((r) => (r.ok && r.parts ? [`${r.parts.length} files into one run (${r.name})`] : []));
-      const messages = [joined.length ? `Joined ${joined.join(", ")}` : "", rejected.length ? `Skipped ${rejected.join("; ")}` : ""].filter(Boolean);
-      if (messages.length) setNotice(messages.join(". "));
+      const messages = [joined.length ? `Joined ${joined.join(", ")}` : "", skippedNotice(results.flatMap((r) => (r.ok ? [] : [r])))].filter(Boolean);
+      if (messages.length) setNotice(messages.join("\n"));
       const prev = filesRef.current;
       const at = split === undefined ? -1 : prev.findIndex((f) => f.id === split);
       // The run was removed while its files were being read again: there is nothing to replace.
@@ -341,7 +350,6 @@ export default function App() {
           <FileRail
             className="lg:sticky lg:top-[72px]"
             files={files}
-            prefs={units}
             onUpdate={(id, patch) => setFiles((fs) => fs.map((f) => (f.id === id ? { ...f, ...patch } : f)))}
             onRemove={(id) => {
               joinedFrom.current.delete(id);
@@ -415,6 +423,11 @@ export default function App() {
                   />
                 ))}
               </div>
+              {visibleCards.length === 0 && (
+                <p className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-[13px] text-muted">
+                  {query.trim() ? `No quantity matches “${query.trim()}”.` : "No quantity to show here."}
+                </p>
+              )}
               {constantCount > 0 && (
                 <div className="mt-3 max-w-xs">
                   <Switch label={`Show ${constantCount} constant ${constantCount === 1 ? "quantity" : "quantities"}`} checked={showConstant} onChange={setShowConstant} />
@@ -455,7 +468,14 @@ export default function App() {
       {notice && busy === 0 && (
         // Centred by the wrapper: the fade-up animation ends with "transform: none", which would undo a translate.
         <div role="status" className="pointer-events-none fixed inset-x-4 bottom-6 z-50 flex justify-center">
-          <div className="pointer-events-auto max-w-full animate-fade-up rounded-xl bg-ink px-4 py-2.5 text-[13px] text-bg shadow-lift">{notice}</div>
+          <button
+            type="button"
+            onClick={() => setNotice("")}
+            title="Dismiss"
+            className="pointer-events-auto max-w-full animate-fade-up whitespace-pre-line rounded-xl bg-ink px-4 py-2.5 text-left text-[13px] leading-relaxed text-bg shadow-lift [overflow-wrap:anywhere]"
+          >
+            {notice}
+          </button>
         </div>
       )}
     </div>

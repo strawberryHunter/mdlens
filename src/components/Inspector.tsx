@@ -49,11 +49,14 @@ export function Inspector({
       </Section>
 
       <Section title="Units">
-        <FieldGroup label="Time">
+        <FieldGroup label={s.timeAuto && timeUnit ? `Time · ${timeUnit}` : "Time"}>
           <Segmented
-            value={s.units.time}
-            onChange={(time) => units({ time })}
-            options={(["fs", "ps", "ns", "µs"] as const).map((v) => ({ value: v, label: v }))}
+            value={s.timeAuto ? "auto" : s.units.time}
+            onChange={(time) => (time === "auto" ? set({ timeAuto: true }) : set({ timeAuto: false, units: { ...s.units, time }, from: "", to: "" }))}
+            options={[
+              { value: "auto", label: "Auto", title: "fs, ps, ns or µs, by the length of the longest run shown" },
+              ...(["fs", "ps", "ns", "µs"] as const).map((v) => ({ value: v, label: v })),
+            ]}
           />
         </FieldGroup>
         <FieldGroup label="Length">

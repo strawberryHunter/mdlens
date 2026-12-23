@@ -75,6 +75,19 @@ export interface UnitPrefs {
 
 export const DEFAULT_UNITS: UnitPrefs = { time: "ns", length: "auto", energy: "auto", pressure: "auto" };
 
+/**
+ * The time unit in which a run that covers `spanPs` picoseconds reads best: the largest unit
+ * in which its length is at least 1 (50 ps → "ps", 200 ns → "ns", 2 µs → "µs"). Without a
+ * length (no time series shown) it is the default unit.
+ */
+export function autoTimeUnit(spanPs: number): TimeUnit {
+  if (!(spanPs > 0)) return DEFAULT_UNITS.time;
+  if (spanPs < 1) return "fs";
+  if (spanPs < 1e3) return "ps";
+  if (spanPs < 1e6) return "ns";
+  return "µs";
+}
+
 /** The unit to show a quantity recorded in `unit` in. "auto" keeps the recorded unit. */
 export function displayUnit(unit: string, prefs: UnitPrefs): string {
   const u = normalizeUnit(unit);

@@ -1,5 +1,25 @@
 # Changelog
 
+## v1.0.0 — 2026-12-23
+
+The first release without the "beta" label. Nothing new is read; what was there was gone through screen by screen, in three browsers.
+
+### Changed
+- **Time is shown in the unit that fits the run.** A 50 ps equilibration used to read `Equilibrated at 0.0178 ns` on an axis from 0.00 to 0.05 ns; it now reads `17.8 ps` on an axis from 0 to 50 ps. The unit is the largest one in which the longest run shown is at least 1 long (fs, ps, ns, µs). Only the display changes: values, production regions and statistics are the same, and exported figures and CSV files carry the unit shown. A unit picked in the inspector is kept; **Auto** goes back. Settings saved by an earlier version start in Auto.
+- The length of each file in the file list is stated in the unit that fits that file (`50 ps`, `200 ns`), whatever unit the figure uses.
+- A joined run takes one grey line in the file list, `3 files joined`, which opens the description, with **Split** next to it. It used to be a long orange note, which read like a warning. Frames replaced after a restart from an earlier checkpoint are still reported in orange, now as a note of their own.
+- Files that were not read are listed one per line, the first four by name; the message closes on a click. An empty file is called empty instead of "no data recognised".
+- On a phone, values in the statistics table stay on one line (the table scrolls sideways), the button that removes a file is visible without hovering, and the version label no longer wraps.
+- The page has a title that says what it is and a preview picture for links shared in chat and forum posts. The picture in the README is a current screenshot.
+
+### Fixed
+- `1 quantities` in the file list, `All 2 equilibrated` on a card (now `Both equilibrated`).
+- The guide's contents list lacked "A run in several files"; the guide now also says what to do when files of one run stay separate.
+- A filter that matches nothing left an empty space; it now says so.
+
+### Checked
+- Every sample, joining and splitting, the exports, the guide and the phone layout in Chrome, Firefox and WebKit (the engine of Safari): no error. Safari and Firefox had not been looked at before.
+
 ## v0.6.0 — 2026-12-23
 
 ### Added
