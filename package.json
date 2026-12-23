@@ -1,7 +1,7 @@
 {
   "name": "mdlens",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Drop any MD log and get equilibration-aware, publication-ready plots in your browser.",
   "type": "module",
   "scripts": {
@@ -13,6 +13,7 @@
     "samples": "node scripts/make-samples.mjs",
     "check-dir": "vite-node scripts/check-dir.ts",
     "compare-log": "vite-node scripts/compare-gromacs-log.ts",
+    "compare-edr": "vite-node scripts/compare-gromacs-edr.ts",
     "render": "vite-node scripts/render.ts",
     "validate": "vite-node scripts/validate-reference.ts"
   },

@@ -30,6 +30,17 @@ const openmm: Dataset = {
 
 const files = [loadFile("a", "equil.log", namd, "#111"), loadFile("b", "prod.csv", openmm, "#222")];
 
+describe("loadFile", () => {
+  it("labels a file by its name without the extension of an MD output file", () => {
+    const label = (name: string) => loadFile("a", name, namd, "#000").label;
+    expect(label("ener.edr")).toBe("ener");
+    expect(label("md.log")).toBe("md");
+    expect(label("rmsd.XVG")).toBe("rmsd");
+    expect(label("step5.part0002.edr")).toBe("step5.part0002");
+    expect(label("COLVAR")).toBe("COLVAR");
+  });
+});
+
 describe("buildCatalog", () => {
   const catalog = buildCatalog(files);
 

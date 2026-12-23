@@ -13,7 +13,7 @@ import type { FigureSpec } from "./lib/figure";
 import { distributionOf, panelToDistribution, panelToFigure } from "./lib/figureData";
 import { distributionCsv } from "./lib/export";
 import { ACCEPT } from "./lib/formats/detect";
-import { binaryHint } from "./lib/readFiles";
+import { toFileInput, type FileInput } from "./lib/readFiles";
 import { readFilesAsync } from "./lib/readFilesClient";
 import { summarize, type Summary } from "./lib/stats";
 import { dimensionOf } from "./lib/units";
@@ -61,7 +61,7 @@ export default function App() {
   const catalog = useMemo(() => buildCatalog(files), [files]);
   const units = settings.units;
 
-  async function load(incoming: { name: string; text: string }[]) {
+  async function load(incoming: FileInput[]) {
     setBusy((b) => b + incoming.length);
     try {
       const results = await readFilesAsync(incoming);
@@ -77,6 +77,8 @@ export default function App() {
       const next = [...prev, ...added];
       filesRef.current = next;
       setFiles(next);
+      // The samples sit below the drop zone: without this the first figure opens scrolled out of view.
+      if (!prev.length) window.scrollTo(0, 0);
       // Start with the most informative quantity plotted, so there is a figure right away.
       // A GROMACS minimisation is judged by its potential energy, not by the pressure that comes first otherwise.
       const catalog = buildCatalog(next);
@@ -91,8 +93,7 @@ export default function App() {
   async function loadFileList(list: FileList | null) {
     if (!list?.length) return;
     try {
-      // A binary file (a trajectory can be gigabytes) is not read at all: readFiles answers from its name.
-      await load(await Promise.all([...list].map(async (f) => ({ name: f.name, text: binaryHint(f.name) ? "" : await f.text() }))));
+      await load(await Promise.all([...list].map((f) => toFileInput(f.name, f))));
     } catch (err) {
       console.error("Failed to read files", err);
       setNotice(`Could not read the files: ${(err as Error).message}`);
@@ -106,7 +107,7 @@ export default function App() {
         names.map(async (name) => {
           const res = await fetch(`${base}samples/${name}`);
           if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
-          return { name, text: await res.text() };
+          return toFileInput(name, await res.blob());
         }),
       );
       await load(fetched);

@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { binaryHint, MAX_QUANTITIES, readFiles } from "./readFiles";
+import { binaryHint, MAX_QUANTITIES, readFiles, toFileInput } from "./readFiles";
 import { readFilesAsync } from "./readFilesClient";
 import { analyzeDataset, loadFile } from "./workspace";
 
 const sample = (name: string) => ({ name, text: readFileSync(new URL(`../../public/samples/${name}`, import.meta.url), "utf8") });
+const sampleBytes = (name: string) => new Uint8Array(readFileSync(new URL(`../../public/samples/${name}`, import.meta.url)));
 
 describe("readFiles", () => {
   it("parses and analyses each file", () => {
@@ -29,12 +30,12 @@ describe("readFiles", () => {
 });
 
 describe("binaryHint", () => {
-  it("says what to drop instead of a binary GROMACS energy file", () => {
-    expect(binaryHint("ener.edr")).toBe("binary GROMACS energy file; drop the run's md.log instead, or convert it with gmx energy -f ener.edr -o energy.xvg");
+  it("says that an energy file is read from its bytes", () => {
+    expect(binaryHint("ener.edr")).toBe("binary GROMACS energy file; it is read from its bytes, which were not given");
   });
 
   it("names the other binary GROMACS files, whatever the letter case", () => {
-    expect(binaryHint("traj_comp.XTC")).toBe("binary GROMACS file (.xtc); MDLens reads the text output, such as md.log and .xvg");
+    expect(binaryHint("traj_comp.XTC")).toBe("binary GROMACS file (.xtc); MDLens reads the energy file (.edr) and the text output, such as md.log and .xvg");
     for (const name of ["a.trr", "a.tng", "topol.tpr", "state.cpt"]) expect(binaryHint(name)).toMatch(/^binary GROMACS file/);
   });
 
@@ -43,9 +44,64 @@ describe("binaryHint", () => {
   });
 
   it("is the reason readFiles gives, without parsing the file", () => {
-    expect(readFiles([{ name: "ener.edr", text: "" }])).toEqual([
-      { ok: false, name: "ener.edr", error: "binary GROMACS energy file; drop the run's md.log instead, or convert it with gmx energy -f ener.edr -o energy.xvg" },
+    expect(readFiles([
+      { name: "ener.edr", text: "" },
+      { name: "traj.trr", text: "" },
+    ])).toEqual([
+      { ok: false, name: "ener.edr", error: "binary GROMACS energy file; it is read from its bytes, which were not given" },
+      { ok: false, name: "traj.trr", error: "binary GROMACS file (.trr); MDLens reads the energy file (.edr) and the text output, such as md.log and .xvg" },
     ]);
+  });
+});
+
+describe("toFileInput", () => {
+  it("takes the bytes of an energy file, whatever it is called", async () => {
+    const bytes = sampleBytes("gmx_ener.edr");
+    for (const name of ["ener.edr", "ENER.EDR", "backup_of_run7"]) {
+      const input = await toFileInput(name, new Blob([bytes]));
+      expect(input.name).toBe(name);
+      expect(input.text).toBe("");
+      expect(Buffer.from(input.bytes!).equals(Buffer.from(bytes))).toBe(true);
+    }
+  });
+
+  it("takes the bytes of a file named .edr even when it is not one, so that the reader can say so", async () => {
+    const input = await toFileInput("notes.edr", new Blob(["just words"]));
+    expect(input.bytes?.byteLength).toBe(10);
+    expect(readFiles([input])).toEqual([
+      { ok: false, name: "notes.edr", error: "could not be read (no GROMACS energy-file header (files from before GROMACS 4.0 have none and are not supported))" },
+    ]);
+  });
+
+  it("reads nothing of another binary file and the text of the rest", async () => {
+    expect(await toFileInput("traj_comp.xtc", new Blob([new Uint8Array(1000)]))).toEqual({ name: "traj_comp.xtc", text: "" });
+    expect(await toFileInput("energy.xvg", new Blob(["0 1\n1 2\n"]))).toEqual({ name: "energy.xvg", text: "0 1\n1 2\n" });
+    expect(await toFileInput("empty.log", new Blob([]))).toEqual({ name: "empty.log", text: "" });
+  });
+});
+
+describe("the GROMACS energy file sample", () => {
+  it("loads from its bytes with box, volume and density analysed", async () => {
+    const [r] = readFiles([await toFileInput("gmx_ener.edr", new Blob([sampleBytes("gmx_ener.edr")]))]);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.dataset.engine).toBe("GROMACS");
+    expect(r.dataset.quantities).toHaveLength(39);
+    expect(r.analysis.summaries).toHaveLength(39);
+    const mean = (name: string) => r.analysis.summaries[r.dataset.quantities.findIndex((c) => c.name === name)].mean;
+    // 392 SPC water molecules coupled to 300 K and 1 bar: about 974 kg/m³ in a 2.29 nm box.
+    expect(Math.abs(mean("Temperature") - 300)).toBeLessThan(5);
+    expect(mean("Density")).toBeGreaterThan(950);
+    expect(mean("Density")).toBeLessThan(1000);
+    expect(mean("Box X") ** 3).toBeCloseTo(mean("Volume"), 1);
+  });
+
+  it("says why an energy file without frames gives nothing", () => {
+    const names = sampleBytes("gmx_ener.edr").slice(0, 920);
+    expect(readFiles([{ name: "ener.edr", text: "", bytes: names.buffer }])).toEqual([
+      { ok: false, name: "ener.edr", error: "could not be read (it lists 39 energy terms but holds no frame yet)" },
+    ]);
+    expect(readFiles([{ name: "ener.edr", text: "", bytes: new ArrayBuffer(0) }])).toEqual([{ ok: false, name: "ener.edr", error: "could not be read (the file is empty)" }]);
   });
 });
 

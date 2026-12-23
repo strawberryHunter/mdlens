@@ -94,7 +94,7 @@ export function loadFile(
   return {
     id,
     name,
-    label: name.replace(/\.(xvg|log|out|mdout|csv|dat|txt|colvar)$/i, ""),
+    label: name.replace(/\.(xvg|edr|log|out|mdout|csv|dat|txt|colvar)$/i, ""),
     color,
     visible: true,
     dataset,

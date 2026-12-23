@@ -3,6 +3,7 @@ import type { Engine } from "../lib/dataset";
 import { ENGINE_COLORS } from "./ui";
 
 export const SAMPLES: { engine: Engine | "Compare"; label: string; files: string[] }[] = [
+  { engine: "GROMACS", label: "energy file (.edr)", files: ["gmx_ener.edr"] },
   { engine: "GROMACS", label: "md.log", files: ["gmx_md.log"] },
   { engine: "GROMACS", label: "3 RMSD replicas", files: ["rmsd_rep1.xvg", "rmsd_rep2.xvg", "rmsd_rep3.xvg"] },
   { engine: "NAMD", label: "equilibration log", files: ["namd_equil.log"] },
@@ -54,7 +55,7 @@ export function Landing({ onBrowse, onSample }: { onBrowse: () => void; onSample
           </span>
           <span className="text-lg font-semibold text-ink">Drop files anywhere</span>
           <span className="text-[13px] text-muted">
-            or <span className="font-medium text-accent">browse</span> · .xvg · .log · .out · .mdout · .csv · .dat · COLVAR
+            or <span className="font-medium text-accent">browse</span> · .edr · .xvg · .log · .out · .mdout · .csv · .dat · COLVAR
           </span>
         </button>
 

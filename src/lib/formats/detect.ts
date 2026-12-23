@@ -20,4 +20,4 @@ export function parseFile(name: string, text: string): Dataset {
 }
 
 /** File extensions offered in the open dialog. Detection itself does not depend on them. */
-export const ACCEPT = ".xvg,.log,.out,.mdout,.csv,.dat,.txt,.lammps,.colvar";
+export const ACCEPT = ".xvg,.edr,.log,.out,.mdout,.csv,.dat,.txt,.lammps,.colvar";
