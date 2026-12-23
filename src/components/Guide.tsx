@@ -102,11 +102,11 @@ export function Guide({ onBack }: { onBack: () => void }) {
             ["GROMACS", <>run log <Code>md.log</Code></>, "Energies, temperature and pressure every nstlog steps. Box, volume and density are only in the .edr."],
             ["GROMACS", <>.xvg from <Code>gmx energy</Code>, <Code>rms</Code>, <Code>gyrate</Code>, <Code>sasa</Code>, …</>, "Grace labels such as nm\\S2\\N are shown as nm²."],
             ["NAMD", "standard output (the .log with ETITLE / ENERGY lines)", "Time comes from TIMESTEP; without it the x axis is the step."],
-            ["OpenMM", "StateDataReporter CSV, or CHARMM-GUI's tab-separated .out", ""],
+            ["OpenMM", "StateDataReporter CSV, or CHARMM-GUI's tab-separated .out", "Without a time column the x axis is the step."],
             ["CHARMM", "dynamics output (.out with DYNA> lines)", "Several runs in one file are joined end to end."],
-            ["LAMMPS", "log.lammps (thermo_style one or custom)", "Units follow the units command; runs are merged."],
-            ["AMBER", "mdout (sander / pmemd), including TI output", "TI: region 1 is read; DV/DL appears as dV/dλ."],
-            ["PLUMED", "COLVAR, HILLS", ""],
+            ["LAMMPS", "log.lammps (thermo_style one, custom, multi or yaml)", "Units follow the units command; runs are merged."],
+            ["AMBER", "mdout (sander / pmemd) of dynamics and minimisations, including TI output", "A minimisation is plotted against the step. TI: region 1 is read; DV/DL appears as dV/dλ."],
+            ["PLUMED", "COLVAR, HILLS, fes.dat", "nan and inf are shown as gaps."],
             ["Anything else", "CSV, TSV or whitespace tables, cpptraj .dat", "Column names come from the header or the last comment line."],
           ]}
         />

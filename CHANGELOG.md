@@ -1,5 +1,29 @@
 # Changelog
 
+## v1.1.0 — 2026-12-23
+
+The readers of the engines other than GROMACS were checked the way the GROMACS readers had been: every value next to another reader, on the public example and test files of each engine and on real runs (README, "Validation": 11.2 million values). This release fixes what that turned up.
+
+### Added
+- **LAMMPS `thermo_style multi` and `yaml`** are read. A log in the multi style used to show no data (26 of the 1,675 example logs that come with LAMMPS).
+- **AMBER minimisations** are read: the energy, the RMS and the largest gradient and every energy term, against the step. Such a file used to be taken for a table without names.
+- LAMMPS `units micro` and `nano` are labelled, with their default timestep.
+- `npm run compare-engines` with `validation/engines/reference.py` repeats the comparison on your own files.
+
+### Fixed
+- **LAMMPS: the rows after other output inside a run were lost.** SHAKE statistics or a `fix print` line ended the table. Such lines are now stepped over, and a note says how many.
+- **LAMMPS: the time axis when the timestep changes between runs.** The last `timestep` of the log was applied to every run. Each run now goes on from the time at which the run before it ended, in steps of its own timestep, as LAMMPS itself counts time. The time axis of such a log changes; a note names the timesteps.
+- LAMMPS: a table whose column names hold characters such as `#` or `<` showed no data. A log that changes its `units` style halfway now says so.
+- **PLUMED: rows that hold `nan` or `inf` were dropped**, so a free-energy grid with empty bins lost rows or showed no data. They are kept and shown as gaps.
+- PLUMED: a file with two `#! FIELDS` lines of different width lost its column names.
+- **OpenMM: files written with a separator other than a comma or a tab** (`;`, `|`, a space) showed no data or lost their names. A file without a time column is now plotted against the step, and one with neither against the frame number; the first quantity used to be taken for the x axis.
+- AMBER: `UB` and `IMP`, the terms of a CHARMM force field, are named Urey–Bradley and Improper.
+- NAMD: `nan` or `inf` in an `ENERGY:` line moved the values after it one column to the left. CHARMM: a field printed as asterisks did the same. Both are now gaps in their own column, and a note counts them.
+
+### Changes to values
+- LAMMPS logs with other output between thermo rows now give all their rows, so the statistics of such a file cover the whole run instead of its first rows.
+- The two x-axis changes above (LAMMPS with a changing timestep, OpenMM without a time column). Nothing else about values, units or statistics changes, and GROMACS files are read as before.
+
 ## v1.0.1 — 2026-12-23
 
 ### Changed

@@ -1,5 +1,5 @@
 import type { Dataset } from "../dataset";
-import { parseAmberMdout } from "./amber";
+import { AMBER_MIN_HEADER, parseAmberMdout, parseAmberMin } from "./amber";
 import { parseCharmmOut } from "./charmm";
 import { isGromacsLog, parseGromacsLog } from "./gromacsLog";
 import { parseLammpsLog } from "./lammps";
@@ -13,6 +13,7 @@ export function parseFile(name: string, text: string): Dataset {
   if (/^DYNA DYN:/m.test(head)) return parseCharmmOut(text);
   if (/^ETITLE:/m.test(text)) return parseNamdLog(text);
   if (/NSTEP\s*=\s*\d+\s+TIME\(PS\)/.test(head)) return parseAmberMdout(text);
+  if (AMBER_MIN_HEADER.test(head)) return parseAmberMin(text);
   if (isGromacsLog(head)) return parseGromacsLog(text);
   if (/^LAMMPS \(/m.test(head) || /^Loop time of /m.test(text)) return parseLammpsLog(text);
   if (/^@\s*(title|xaxis|yaxis|TYPE|s\d+\s+legend)/m.test(head) || /\.xvg$/i.test(name)) return xvgDataset(text);

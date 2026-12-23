@@ -33,11 +33,26 @@ export function parseNamdLog(text: string): Dataset {
   let timestepFs: number | null = null;
   const rows: number[][] = [];
   let beforeTitles = 0;
+  let notFinite = 0;
 
   for (const line of text.split(/\r?\n/)) {
     if (line.startsWith("ENERGY:")) {
-      if (titles) rows.push(numbersIn(line.slice(7)));
-      else beforeTitles++;
+      if (!titles) {
+        beforeTitles++;
+        continue;
+      }
+      // The columns stand apart; a run that blew up prints nan or inf, which fills a column too.
+      const cells = line.slice(7).trim().split(/\s+/);
+      if (cells.length !== titles.length) rows.push(numbersIn(line.slice(7)));
+      else {
+        rows.push(
+          cells.map((c) => {
+            const n = Number(c);
+            if (!Number.isFinite(n)) notFinite++;
+            return Number.isFinite(n) ? n : NaN;
+          }),
+        );
+      }
     } else if (line.startsWith("ETITLE:")) {
       titles ??= line.slice(7).trim().split(/\s+/);
     } else if (timestepFs === null) {
@@ -50,6 +65,7 @@ export function parseNamdLog(text: string): Dataset {
   if (beforeTitles) notes.push(`${beforeTitles} ENERGY line${beforeTitles === 1 ? "" : "s"} before the first ETITLE ${beforeTitles === 1 ? "was" : "were"} skipped.`);
   const short = titles ? rows.filter((r) => r.length !== titles!.length).length : 0;
   if (short) notes.push(`${short} ENERGY line${short === 1 ? " has" : "s have"} a different number of columns than ETITLE; missing values are shown as gaps.`);
+  if (notFinite) notes.push(`${notFinite} value${notFinite === 1 ? " printed as nan or inf is" : "s printed as nan or inf are"} shown as missing.`);
   if (!titles) return { engine: "NAMD", title: "", xName: "Step", xUnit: "", quantities: [], notes };
 
   const steps = rows.map((r) => r[0]);

@@ -1,7 +1,9 @@
 import { canonicalName, columnsToQuantities, splitLabel, type Column, type Dataset, type Engine } from "../dataset";
 
-function splitCells(line: string, sep: "comma" | "tab" | "space"): string[] {
-  const cells = sep === "comma" ? line.split(",") : sep === "tab" ? line.split("\t") : line.trim().split(/\s+/);
+const WHITE = /\s+/;
+
+function splitCells(line: string, sep: string | RegExp): string[] {
+  const cells = sep === WHITE ? line.trim().split(WHITE) : line.split(sep);
   return cells.map((c) => c.trim().replace(/^"(.*)"$/, "$1"));
 }
 
@@ -9,10 +11,13 @@ function splitCells(line: string, sep: "comma" | "tab" | "space"): string[] {
 function readCell(cell: string): number {
   const c = cell.endsWith("%") ? cell.slice(0, -1) : cell;
   const n = Number(c);
-  return c !== "" && !Number.isNaN(n) ? n : NaN;
+  return c !== "" && Number.isFinite(n) ? n : NaN;
 }
 
-const isNumeric = (cell: string) => !Number.isNaN(readCell(cell));
+// "nan" and "inf" are values a program printed (PLUMED writes them for the empty bins of a free
+// energy): the row is data and the cell a gap.
+const NOT_FINITE = /^[-+]?(nan|inf(inity)?)$/i;
+const isNumeric = (cell: string) => NOT_FINITE.test(cell) || !Number.isNaN(readCell(cell));
 // A data row is mostly numbers; OpenMM adds text columns such as "Time Remaining".
 const isDataRow = (cells: string[]) => cells.filter(isNumeric).length >= Math.max(1, Math.ceil(cells.length / 2));
 // Columns that describe the run rather than the system.
@@ -27,7 +32,10 @@ const BOOKKEEPING = /^(step|progress|time remaining|elapsed time)$/i;
 export function parseTable(text: string): Dataset {
   const lines = text.split(/\r?\n/);
   let engine: Engine = "Table";
-  let header: string[] | null = null;
+  // Every header line of the file: a restart can write a second one, with other columns.
+  const headers: string[][] = [];
+  // What OpenMM put between its quoted names; the reporter takes any separator.
+  let between: string | undefined;
   const comments: string[] = [];
   const dataLines: string[] = [];
 
@@ -36,12 +44,13 @@ export function parseTable(text: string): Dataset {
     if (!line) continue;
     if (line.startsWith('#"')) {
       engine = "OpenMM";
-      header = splitCells(line.slice(1), line.includes('"\t"') ? "tab" : "comma");
+      headers.push([...line.matchAll(/"([^"]*)"/g)].map((m) => m[1]));
+      between = line.match(/^#"[^"]*"([^"]*)"/)?.[1] ?? between;
       continue;
     }
     if (line.startsWith("#! FIELDS")) {
       engine = "PLUMED";
-      header = line.split(/\s+/).slice(2);
+      headers.push(line.split(/\s+/).slice(2));
       continue;
     }
     if (line.startsWith("#") || line.startsWith("@")) {
@@ -51,8 +60,10 @@ export function parseTable(text: string): Dataset {
     dataLines.push(line);
   }
 
-  const sep = dataLines[0]?.includes(",") ? "comma" : dataLines[0]?.includes("\t") ? "tab" : "space";
-  if (!header && dataLines.length && !isDataRow(splitCells(dataLines[0], sep))) {
+  const first = dataLines[0] ?? "";
+  const sep = engine === "PLUMED" ? WHITE : between?.trim() ? between : first.includes(",") ? "," : first.includes("\t") ? "\t" : WHITE;
+  let header: string[] | null = null;
+  if (!headers.length && dataLines.length && !isDataRow(splitCells(first, sep))) {
     header = splitCells(dataLines.shift()!, sep);
   }
 
@@ -70,6 +81,8 @@ export function parseTable(text: string): Dataset {
   const empty: Dataset = { engine, title: "", xName: "x", xUnit: "", quantities: [], notes: [] };
   if (width < 2 || table.length < 2) return empty;
 
+  // Of several header lines, the one that names the rows that were kept.
+  header ??= headers.find((h) => h.length === width) ?? headers[headers.length - 1] ?? null;
   if (!header) {
     for (let i = comments.length - 1; i >= 0; i--) {
       const cells = comments[i].replace(/^#+/, "").trim().split(/\s+/);
@@ -82,11 +95,12 @@ export function parseTable(text: string): Dataset {
   const names = header?.length === width ? header : Array.from({ length: width }, (_, j) => (j === 0 ? "x" : `Column ${j + 1}`));
 
   const labels = names.map(splitLabel);
-  // OpenMM writes both Step and Time; time is the better x axis.
+  // Time is the better x axis. An OpenMM file without it is plotted against the step, and
+  // without that against the frame number: its first column is then a quantity, not an axis.
   let xi = labels.findIndex((l) => /^time$/i.test(l.name));
-  if (xi < 0) xi = 0;
-  const xLabel = labels[xi];
-  const x = table.map((r) => r[xi]);
+  if (xi < 0) xi = engine === "OpenMM" ? labels.findIndex((l) => /^step$/i.test(l.name)) : 0;
+  const xLabel = xi < 0 ? { name: "Frame", unit: "" } : labels[xi];
+  const x = xi < 0 ? table.map((_, i) => i) : table.map((r) => r[xi]);
   const skip = new Set([xi, ...labels.flatMap((l, j) => (BOOKKEEPING.test(l.name) ? [j] : []))]);
 
   const columns: Column[] = labels.flatMap((l, j) =>
