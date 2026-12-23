@@ -6,11 +6,11 @@ MDLens reads output from GROMACS, NAMD, OpenMM, CHARMM, LAMMPS, AMBER and PLUMED
 
 **Live app:** https://strawberryhunter.github.io/mdlens/ · **[Guide](https://strawberryhunter.github.io/mdlens/#guide)**
 
-![MDLens: four engines compared, units converted, distributions, and problems in damaged logs flagged](docs/demo.gif)
+![MDLens: runs from four engines in one figure, the start of production marked for each, with the production statistics below](docs/screenshot.png)
 
 ## What it does
 
-- **Any engine, one view.** The engine is detected from the file contents. Engine-specific names (`TEMP`, `Temp`, `TEMPerature`, `TEMP(K)`) map to one quantity, and units are converted (kcal ↔ kJ, atm ↔ bar, Å ↔ nm, fs/ps/ns/µs), so runs from different engines overlay directly.
+- **Any engine, one view.** The engine is detected from the file contents. Engine-specific names (`TEMP`, `Temp`, `TEMPerature`, `TEMP(K)`) map to one quantity, and units are converted (kcal ↔ kJ, atm ↔ bar, Å ↔ nm, fs/ps/ns/µs), so runs from different engines overlay directly. Time is shown in the unit that fits the run (a 50 ps equilibration in ps, a 200 ns production run in ns) until you pick one.
 - **Equilibration detection.** For every quantity, MDLens picks the start of the production region that maximises the number of uncorrelated samples ([Chodera, *J. Chem. Theory Comput.* 2016, 12, 1799](https://doi.org/10.1021/acs.jctc.5b00784)). The cut-off is marked on the figure.
 - **Blow-ups caught.** If the temperature turns NaN and stays that way, the run is flagged as unstable and later frames are left out of the statistics. Files whose x axis is not time (e.g. steps) are kept out of time-axis figures, with a warning.
 - **Two error estimates.** Next to the autocorrelation-corrected SE, a blocking estimate (Flyvbjerg–Petersen) is shown; when they disagree by more than 2× the run is flagged as probably not converged.
@@ -59,6 +59,10 @@ Joining the files of one run is checked against `gmx eneconv` (GROMACS 2024.5): 
 The GROMACS run-log reader is checked against `gmx energy`: the sample `public/samples/gmx_md.log` is a real 50 ps water-box run (GROMACS 2024.5, inputs in `validation/gromacs_log/`), and all 5,511 values read from the log equal the `.edr` values to the six digits the log prints (`src/lib/formats/gromacsLog.test.ts`). To run the same comparison on your own run: `npm run compare-log -- md.log energy.xvg`.
 
 `validation/messy/` holds damaged files (a LAMMPS run that lost atoms, a truncated log, AMBER fields printed as `*****`, an AMBER TI run that turns to NaN, cut-off NAMD and CHARMM logs, an OpenMM CSV with a restart in the middle, an `.xvg` with a crash message, a GROMACS log that was killed, continued from its checkpoint and killed again, a GROMACS energy file cut inside its last frame, and one with the hole of zeros that a crash leaves, at which `gmx energy` stops). Each must load, and the parser must say what it skipped; see `src/lib/formats/messy.test.ts`.
+
+## Browsers
+
+MDLens is a static page and needs nothing but a current browser. Version 1.0.0 was run through every sample, joining and splitting a run, the SVG, PNG and CSV exports, the guide and the phone layout in Chrome, Firefox and WebKit (the engine of Safari), with no error in any of them.
 
 ## Development
 
