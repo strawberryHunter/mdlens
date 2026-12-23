@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.5.0 — 2026-12-23
+
+### Added
+- GROMACS energy files (`.edr`) are read directly, in the browser, with no `gmx energy` step: every term mdrun saved (energies in kJ/mol, temperature in K, pressure in bar, box in nm, volume in nm³, density in kg/m³, the pressure and virial tensors) at `nstenergy` intervals, with the units the file states. File versions 2 to 5 (GROMACS 4.0 to 2025), single and double precision. Minimisations are plotted against the step. Free-energy and restraint blocks are stepped over; their data is not shown yet. Energy files from before GROMACS 4.0 (no version number) are refused with a message.
+- Checked against `gmx energy -dp`: 19,539 values of a real run in the test suite and, before release, 205,589,154 values in 2,284 further files (file versions 2 to 5), none different (double-precision files compared after rounding to single precision, as the mixed-precision `gmx` prints them).
+- A damaged energy file is read as far as its frames are whole: a frame cut off at the end is left out, and bytes that are not a frame (the hole of zeros a crash can leave, at which `gmx energy` stops) are skipped up to the next frame. Both are reported with counts.
+- The energy file of the sample run among the samples, and `npm run compare-edr` to compare an energy file with `gmx energy -dp` output. `npm run check-dir` reads `.edr` files too.
+
+### Changed
+- The message for other binary GROMACS files (`.xtc`, `.trr`, `.tpr`, `.cpt`, `.tng`) names the energy file as something MDLens reads.
+
+### Fixed
+- Choosing a sample that sits below the fold no longer opens the figure scrolled out of view.
+
 ## v0.4.0 — 2026-12-22
 
 ### Added
