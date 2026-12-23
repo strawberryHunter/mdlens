@@ -1,6 +1,7 @@
 import type { Dataset } from "./dataset";
 import { parseFile } from "./formats/detect";
 import { isGromacsEdr, parseGromacsEdr } from "./formats/gromacsEdr";
+import { joinRuns } from "./joinRuns";
 import { analyzeDataset, type Analysis } from "./workspace";
 
 export interface FileInput {
@@ -11,7 +12,14 @@ export interface FileInput {
 }
 
 export type FileResult =
-  | { ok: true; name: string; dataset: Dataset; analysis: Analysis }
+  | {
+      ok: true;
+      name: string;
+      dataset: Dataset;
+      analysis: Analysis;
+      /** Set when several files were joined into this one run: where they are in the list that was given, in time order. */
+      parts?: number[];
+    }
   | { ok: false; name: string; error: string };
 
 // Per-atom output (e.g. gmx traj -of) can have millions of columns; that is not a plot.
@@ -40,19 +48,46 @@ export async function toFileInput(name: string, file: Blob): Promise<FileInput> 
 /**
  * Parses and analyses files. Never throws: a file that fails, has no data, or is per-atom
  * output becomes an error result (and is not sent back from a worker in full).
+ *
+ * Files given together that are consecutive pieces of one run (a run continued into
+ * `md.part0002.edr`, or restarted from a checkpoint into a new file) come back as one result,
+ * analysed as one series, in the place of the first of them; see `joinRuns`. Pass
+ * `join: false` to keep one result per file.
  */
-export function readFiles(files: FileInput[]): FileResult[] {
-  return files.map(({ name, text, bytes }): FileResult => {
+export function readFiles(files: FileInput[], options: { join?: boolean } = {}): FileResult[] {
+  const failed = (name: string, err: unknown): FileResult => ({ ok: false, name, error: `could not be read (${err instanceof Error ? err.message : String(err)})` });
+  const results: (FileResult | null)[] = files.map(() => null);
+  const read: { name: string; dataset: Dataset; index: number }[] = [];
+  files.forEach(({ name, text, bytes }, index) => {
     try {
       const hint = bytes ? null : binaryHint(name);
-      if (hint) return { ok: false, name, error: hint };
+      if (hint) return void (results[index] = { ok: false, name, error: hint });
       const dataset = bytes ? parseGromacsEdr(bytes) : parseFile(name, text);
       const n = dataset.quantities.length;
-      if (!n) return { ok: false, name, error: "no data recognised" };
-      if (n > MAX_QUANTITIES) return { ok: false, name, error: bytes ? `${n.toLocaleString()} energy terms; select the ones you need with gmx energy` : `${n.toLocaleString()} columns (per-atom output)` };
-      return { ok: true, name, dataset, analysis: analyzeDataset(dataset) };
+      if (!n) results[index] = { ok: false, name, error: "no data recognised" };
+      else if (n > MAX_QUANTITIES) results[index] = { ok: false, name, error: bytes ? `${n.toLocaleString()} energy terms; select the ones you need with gmx energy` : `${n.toLocaleString()} columns (per-atom output)` };
+      else read.push({ name, dataset, index });
     } catch (err) {
-      return { ok: false, name, error: `could not be read (${err instanceof Error ? err.message : String(err)})` };
+      results[index] = failed(name, err);
     }
   });
+  let runs = read.map((file, i) => ({ name: file.name, dataset: file.dataset, parts: [file.name], indexes: [i] }));
+  if (options.join !== false) {
+    try {
+      runs = joinRuns(read);
+    } catch (err) {
+      // Joining is a convenience: if it fails the files are still shown, one by one, and the console says why.
+      console.error("Could not join the files of one run; showing them separately.", err);
+    }
+  }
+  for (const run of runs) {
+    // A joined run takes the place of the first of its files in the list that was given.
+    const index = Math.min(...run.indexes.map((i) => read[i].index));
+    try {
+      results[index] = { ok: true, name: run.name, dataset: run.dataset, analysis: analyzeDataset(run.dataset), ...(run.indexes.length > 1 ? { parts: run.indexes.map((i) => read[i].index) } : {}) };
+    } catch (err) {
+      results[index] = failed(run.name, err);
+    }
+  }
+  return results.filter((r): r is FileResult => r !== null);
 }

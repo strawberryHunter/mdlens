@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.6.0 — 2026-12-23
+
+### Added
+- The files of one run are joined into one series when they are dropped together: a run continued into `md.part0002.edr`, `step5_1` … `step5_10`, or restarted from a checkpoint after its job was killed. MDLens works out the time order from the files (names do not matter), keeps every frame once and computes the statistics over the whole run. Two files are joined when they hold the same quantities at the same frame spacing, the second starts within the first or right after it, and no other file could take its place; replicas dropped together are told apart by the state each piece starts from, and when that leaves a choice nothing is joined. Works for any time series (energy files, logs, `.xvg`, …).
+- Frames that two files hold are resolved as `gmx eneconv` (GROMACS 2024.5) does it: the frame a continuation starts on comes from the earlier file, and what a file wrote after the time the next one restarts from is replaced by the next file's frames. An orange note under the run says which files were joined and how many frames this concerned.
+- A joined run has a **Split into … files** button in the file list, which shows its files one by one again.
+- Checked against `gmx eneconv`: a run in three parts in the test suite (2,379 values, identical) and, before release, 96 real runs joined from 757 energy files (2 to 20 files each, 8 of them restarted before the end of a file): time and all 149,900,639 values equal the `gmx eneconv` output; every run came out in the order of the numbers in its file names.
+- A run in three parts among the samples.
+
+### Changed
+- **Statistics of files dropped together can change**: pieces of one run that used to be analysed one by one (each with its own equilibration and mean) are now analysed as one run. Use **Split** to get the per-file numbers.
+
 ## v0.5.0 — 2026-12-23
 
 ### Added
