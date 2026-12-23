@@ -17,7 +17,7 @@ import { skippedNotice, toFileInput } from "./lib/readFiles";
 import { readFilesAsync } from "./lib/readFilesClient";
 import { summarize, type Summary } from "./lib/stats";
 import { autoTimeUnit, dimensionOf } from "./lib/units";
-import { buildCatalog, buildPanels, loadFile, longestTimeSpanPs, PALETTE, type Category, type LoadedFile } from "./lib/workspace";
+import { buildCatalog, buildPanels, foldsTensor, isTensorComponent, loadFile, longestTimeSpanPs, PALETTE, type CatalogEntry, type Category, type LoadedFile } from "./lib/workspace";
 import { PRESETS, useSettings, useTheme } from "./settings";
 
 let nextId = 0;
@@ -44,6 +44,7 @@ export default function App() {
   const [category, setCategory] = useState<"all" | Category>("all");
   const [query, setQuery] = useState("");
   const [showConstant, setShowConstant] = useState(false);
+  const [showTensor, setShowTensor] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -280,21 +281,28 @@ export default function App() {
       })),
     [catalog, files, units],
   );
+  // The 18 virial and pressure components of an energy file are folded away like constants, each behind a switch.
+  const tensorCount = foldsTensor(catalog) ? catalog.filter((e) => isTensorComponent(e.name)).length : 0;
+  const folded = (e: CatalogEntry) => (e.constant && !showConstant) || (tensorCount > 0 && !showTensor && isTensorComponent(e.name));
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: 0, thermo: 0, energy: 0, structure: 0, other: 0 };
     for (const e of catalog) {
-      if (e.constant && !showConstant) continue;
+      if (folded(e)) continue;
       c.all++;
       c[e.category]++;
     }
     return c;
-  }, [catalog, showConstant]);
+    // folded depends on exactly these.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalog, showConstant, showTensor, tensorCount]);
   const constantCount = catalog.filter((e) => e.constant).length;
+  const searched = query.trim().toLowerCase();
+  // A name typed into the filter finds a card that is folded away, too.
   const visibleCards = cards.filter(
     ({ entry }) =>
-      (showConstant || !entry.constant) &&
+      (searched !== "" || !folded(entry)) &&
       (category === "all" || entry.category === category) &&
-      entry.name.toLowerCase().includes(query.trim().toLowerCase()),
+      entry.name.toLowerCase().includes(searched),
   );
 
   const presetId = PRESETS.find((p) => p.widthIn === settings.widthIn && p.heightIn === settings.heightIn && p.fontPt === settings.fontPt)?.id ?? "custom";
@@ -428,9 +436,12 @@ export default function App() {
                   {query.trim() ? `No quantity matches “${query.trim()}”.` : "No quantity to show here."}
                 </p>
               )}
-              {constantCount > 0 && (
-                <div className="mt-3 max-w-xs">
-                  <Switch label={`Show ${constantCount} constant ${constantCount === 1 ? "quantity" : "quantities"}`} checked={showConstant} onChange={setShowConstant} />
+              {(tensorCount > 0 || constantCount > 0) && (
+                <div className="mt-3 max-w-sm">
+                  {tensorCount > 0 && <Switch label={`Show ${tensorCount} tensor components (Vir-XX … Pres-ZZ)`} checked={showTensor} onChange={setShowTensor} />}
+                  {constantCount > 0 && (
+                    <Switch label={`Show ${constantCount} constant ${constantCount === 1 ? "quantity" : "quantities"}`} checked={showConstant} onChange={setShowConstant} />
+                  )}
                 </div>
               )}
             </section>

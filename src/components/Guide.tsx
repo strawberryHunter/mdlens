@@ -141,6 +141,11 @@ export function Guide({ onBack }: { onBack: () => void }) {
             ["Constant", "The value never changes (hidden by default)."],
           ]}
         />
+        <P>
+          The nine components each of the virial and pressure tensors in a GROMACS energy file (<Code>Vir-XX</Code> … <Code>Pres-ZZ</Code>) are
+          folded away so that the overview stays short. The switch under the cards shows them, and so does typing a name such as{" "}
+          <Code>Pres-ZZ</Code> into the filter.
+        </P>
         <P>Orange notes under a file in the left panel say what the reader skipped or noticed: warnings, crashed or truncated runs, overflowed fields, frames replaced after a restart.</P>
 
         <H2 id="guide-stats">How the statistics work</H2>

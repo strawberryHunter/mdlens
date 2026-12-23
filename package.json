@@ -1,7 +1,7 @@
 {
   "name": "mdlens",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Drop any MD log and get equilibration-aware, publication-ready plots in your browser.",
   "type": "module",
   "scripts": {

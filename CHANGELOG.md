@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0.1 — 2026-12-23
+
+### Changed
+- The components of the virial and pressure tensors in a GROMACS energy file (`Vir-XX` … `Pres-ZZ`, 18 of the 38 cards of the sample) are folded away, so the overview of an energy file is about half as long. A switch under the cards shows them, and typing a name into the filter (`Pres-ZZ`) finds a folded card, a constant one included. They are folded only when a whole tensor is there next to other quantities: a few components picked by hand with `gmx energy` stay in view. Nothing about the values changes, and a component that is plotted stays plotted.
+
+### Checked
+- Copying a figure to the clipboard in Chrome, Firefox and WebKit (the engine of Safari): the copy succeeds in all three, and the PNG was read back from the clipboard where the browser lets a page do that (Chrome and Firefox).
+
+### Maintenance
+- The build and deploy workflow uses the current versions of its actions and Node.js 22; the old ones ran with a deprecation warning.
+
 ## v1.0.0 — 2026-12-23
 
 The first release without the "beta" label. Nothing new is read; what was there was gone through screen by screen, in three browsers.

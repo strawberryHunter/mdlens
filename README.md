@@ -62,7 +62,7 @@ The GROMACS run-log reader is checked against `gmx energy`: the sample `public/s
 
 ## Browsers
 
-MDLens is a static page and needs nothing but a current browser. Version 1.0.0 was run through every sample, joining and splitting a run, the SVG, PNG and CSV exports, the guide and the phone layout in Chrome, Firefox and WebKit (the engine of Safari), with no error in any of them.
+MDLens is a static page and needs nothing but a current browser. Version 1.0 was run through every sample, joining and splitting a run, copying a figure to the clipboard, the SVG, PNG and CSV exports, the guide and the phone layout in Chrome, Firefox and WebKit (the engine of Safari), with no error in any of them.
 
 ## Development
 
