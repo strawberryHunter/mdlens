@@ -153,9 +153,11 @@ describe("joinDatasets", () => {
     const pressure = joined.quantities[3];
     expect(pressure.x).toEqual(range(0, 12));
     expect(pressure.y).toEqual([...a.quantities[3].y.slice(0, 7), ...b.quantities[3].y.slice(1)]);
-    expect(joined.notes[0]).toBe(
-      "2 files of one run are joined in time order: a → b. 1 frame that a file and its continuation both hold is kept once, from the earlier file. 4 frames written after the time the next file restarts from were replaced by that file's.",
-    );
+    // The first note describes the join; what was replaced is a note of its own, shown as a warning.
+    expect(joined.notes).toEqual([
+      "2 files of one run are joined in time order: a → b. 1 frame that a file and its continuation both hold is kept once, from the earlier file.",
+      "4 frames written after the time the next file restarts from were replaced by that file's.",
+    ]);
   });
 
   it("keeps every frame when the files share none, and a last frame within half a frame of the next start", () => {
@@ -169,7 +171,10 @@ describe("joinDatasets", () => {
     const kept = joinDatasets([{ name: "a", dataset: odd }, { name: "b", dataset: next }]);
     expect(kept.quantities[0].x).toEqual([0, 1, 2, 2.4, 3, 4]);
     expect(kept.quantities[0].y).toEqual([10, 11, 12, 12.4, 23, 24]);
-    expect(kept.notes[0]).toContain("1 frame that a file and its continuation both hold is kept once, from the earlier file. 1 frame written after the time the next file restarts from was replaced by that file's.");
+    expect(kept.notes).toEqual([
+      "2 files of one run are joined in time order: a → b. 1 frame that a file and its continuation both hold is kept once, from the earlier file.",
+      "1 frame written after the time the next file restarts from was replaced by that file's.",
+    ]);
   });
 
   it("joins error bars, lists many files by the first and last, and passes on each file's notes", () => {

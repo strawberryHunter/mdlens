@@ -51,6 +51,7 @@ const Code = ({ children }: { children: ReactNode }) => (
 const SECTIONS = [
   ["start", "Quick start"],
   ["files", "Supported files"],
+  ["parts", "A run in several files"],
   ["cards", "Reading the dashboard"],
   ["stats", "How the statistics work"],
   ["figures", "Figures and export"],
@@ -121,8 +122,8 @@ export function Guide({ onBack }: { onBack: () => void }) {
         <P>
           Two files are joined when they hold the same quantities at the same frame spacing, the second starts within the first or right after
           it, and no other file could take its place. Replicas dropped together are told apart by the state each piece starts from. This works
-          for any time series, not only energy files. A joined run has a <b className="text-ink">Split into … files</b> button in the left panel
-          that shows its files one by one again.
+          for any time series, not only energy files. Under a joined run in the left panel, <b className="text-ink">files joined</b> opens the
+          list of its files and <b className="text-ink">Split</b> shows them one by one again.
         </P>
 
         <H2 id="guide-cards">Reading the dashboard</H2>
@@ -133,14 +134,14 @@ export function Guide({ onBack }: { onBack: () => void }) {
         <Table
           head={["Card status", "Meaning"]}
           rows={[
-            ["Equilibrated at 0.19 ns", "Production starts there; earlier frames are left out of the statistics."],
+            ["Equilibrated at 190 ps", "Production starts there; earlier frames are left out of the statistics."],
             ["Stationary from start", "No equilibration period was needed."],
             ["Still relaxing at > 50% of run", "More than half the run was spent equilibrating. Consider running longer."],
             ["Unstable from 1.08 ns", "The temperature turned NaN and stayed that way. Statistics stop before that point."],
             ["Constant", "The value never changes (hidden by default)."],
           ]}
         />
-        <P>Orange notes under a file in the left panel say what the reader skipped or noticed: warnings, crashed or truncated runs, overflowed fields, files joined into one run.</P>
+        <P>Orange notes under a file in the left panel say what the reader skipped or noticed: warnings, crashed or truncated runs, overflowed fields, frames replaced after a restart.</P>
 
         <H2 id="guide-stats">How the statistics work</H2>
         <P>
@@ -172,7 +173,7 @@ export function Guide({ onBack }: { onBack: () => void }) {
           rows={[
             ["Over time / Distribution", "Values against time, or the histogram and density of the production region (each panel then has its own x axis)."],
             ["Size presets", "1-column (3.3 in), 2-column (7 in), square, 16:9 slide; fonts in points."],
-            ["Units", "Time, length, energy and pressure; every file is converted, labels follow."],
+            ["Units", "Time, length, energy and pressure; every file is converted, labels follow. Time is in the unit that fits the longest run shown (50 ps in ps, 200 ns in ns) until you pick one."],
             ["Combine files as mean ± SD", "Point-by-point average of replicas with identical time points."],
             ["Same unit → one panel", "Overlay several quantities that share a unit instead of stacking them."],
             ["Copy / PNG", "PNG with DPI metadata, so it pastes into PowerPoint or Keynote at the right size."],
@@ -187,6 +188,7 @@ export function Guide({ onBack }: { onBack: () => void }) {
           head={["Message", "What to do"]}
           rows={[
             ["No data recognised", "The file has no numeric table MDLens understands. Check it is the log or analysis output, not the input file."],
+            ["Files of one run stay separate", "Two files are joined only when no other file could take the place of the second. Drop the files of that run on their own, without its replicas."],
             ["Per-atom output", "Files with more than 200 columns (e.g. gmx traj -of) are not plotted."],
             ["Not drawn: … (x axis: Step)", "That file has no time axis. For NAMD, keep the log header that contains TIMESTEP."],
             ["Run stopped before finishing", "The engine reported an error (for example lost atoms). Values up to that point are shown."],

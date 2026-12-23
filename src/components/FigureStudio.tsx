@@ -93,9 +93,9 @@ export function FigureStudio({
             { value: "distribution", label: "Distribution", title: "Histogram and density of the production region" },
           ]}
         />
-        <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+        <div className="flex min-w-0 flex-1 basis-40 flex-wrap gap-1.5">
           {panels.map((p, i) => (
-            <span key={p.id} className="inline-flex items-center gap-1 rounded-full bg-raised py-0.5 pl-2 pr-1 text-[12px] text-ink">
+            <span key={p.id} className="inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full bg-raised py-0.5 pl-2 pr-1 text-[12px] text-ink">
               {panels.length > 1 && <span className="font-semibold text-muted">{String.fromCharCode(97 + i)}</span>}
               {p.yLabel}
               <button

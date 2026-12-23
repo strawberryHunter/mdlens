@@ -1,6 +1,8 @@
 import { findInstability, type Dataset } from "./dataset";
 import { summarize, type Summary } from "./stats";
+import { fmt } from "./format";
 import {
+  autoTimeUnit,
   conversionFactor,
   dimensionOf,
   displayUnit,
@@ -59,6 +61,41 @@ const PRIORITY = [
 ];
 
 export const isTimeAxis = (d: Dataset) => dimensionOf(d.xUnit) === "time";
+
+/** How much of the x axis a dataset covers, in its recorded unit; 0 with fewer than two different x values. */
+export function xSpan(dataset: Dataset): number {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of dataset.quantities[0]?.x ?? []) {
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  return hi > lo ? hi - lo : 0;
+}
+
+/**
+ * The length of a file for the file list: a time series in the unit its own length reads best in
+ * ("50 ps", "200 ns"), whatever unit the figure uses; anything else in its recorded unit or, without
+ * one, with the name of its x axis ("129 Residue"). Empty when there is no length to state.
+ */
+export function spanLabel(dataset: Dataset): string {
+  const span = xSpan(dataset);
+  if (!span) return "";
+  if (!isTimeAxis(dataset)) return `${fmt(span, 3)} ${dataset.xUnit || dataset.xName}`;
+  const ps = span * (conversionFactor(dataset.xUnit, "ps") ?? 1);
+  const unit = autoTimeUnit(ps);
+  return `${fmt(ps / (conversionFactor(unit, "ps") ?? 1), 3)} ${unit}`;
+}
+
+/** The longest time a visible file covers, in ps; 0 when no visible file has a time axis. */
+export function longestTimeSpanPs(files: LoadedFile[]): number {
+  let longest = 0;
+  for (const f of files) {
+    if (!f.visible || !isTimeAxis(f.dataset)) continue;
+    longest = Math.max(longest, xSpan(f.dataset) * (conversionFactor(f.dataset.xUnit, "ps") ?? 1));
+  }
+  return longest;
+}
 
 /** What loading works out about a dataset; the expensive part, so it can run in a worker. */
 export interface Analysis {

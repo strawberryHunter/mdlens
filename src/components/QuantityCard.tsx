@@ -40,7 +40,7 @@ function Status({ panel, timeUnit, constant }: { panel: Panel; timeUnit: string 
   const s = (live[0] ?? panel.series[0]).summary;
   const text =
     panel.series.length > 1
-      ? `${live.length === panel.series.length ? `All ${live.length}` : live.length} equilibrated${alsoFlat}`
+      ? `${live.length < panel.series.length ? live.length : live.length === 2 ? "Both" : `All ${live.length}`} equilibrated${alsoFlat}`
       : s.equilibrationFraction > 0
         ? `Equilibrated at ${fmt(s.from, 3)} ${timeUnit}`
         : "Stationary from start";

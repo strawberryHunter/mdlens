@@ -137,8 +137,9 @@ export function runName(names: string[]): string {
  * starts on, which both files hold, comes from the earlier file, where it was computed in the
  * running simulation; a restart recomputes pressure and virial for it.
  *
- * The notes say which files were joined and how many frames were left out; each file's own
- * notes follow under its name.
+ * The first note says which files were joined and how the frame two files share was handled:
+ * that is a description, not a warning. Frames replaced after a restart from an earlier
+ * checkpoint get a note of their own, and each file's own notes follow under its name.
  */
 export function joinDatasets(parts: NamedDataset[]): Dataset {
   const first = parts[0].dataset;
@@ -174,8 +175,8 @@ export function joinDatasets(parts: NamedDataset[]): Dataset {
   const listed = names.length <= 3 ? names.join(" → ") : `${names[0]} → … → ${names[names.length - 1]}`;
   const notes = [
     `${names.length} files of one run are joined in time order: ${listed}.` +
-      (shared ? ` ${shared} ${plural(shared, "frame that a file and its continuation both hold is", "frames that a file and its continuation both hold are")} kept once, from the earlier file.` : "") +
-      (overlapped ? ` ${overlapped} ${plural(overlapped, "frame", "frames")} written after the time the next file restarts from ${plural(overlapped, "was", "were")} replaced by that file's.` : ""),
+      (shared ? ` ${shared} ${plural(shared, "frame that a file and its continuation both hold is", "frames that a file and its continuation both hold are")} kept once, from the earlier file.` : ""),
+    ...(overlapped ? [`${overlapped} ${plural(overlapped, "frame", "frames")} written after the time the next file restarts from ${plural(overlapped, "was", "were")} replaced by that file's.`] : []),
     ...parts.flatMap((p) => p.dataset.notes.map((note) => `${p.name}: ${note}`)),
   ];
   return {

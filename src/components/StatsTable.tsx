@@ -39,7 +39,7 @@ export function StatsTable({
         </span>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-[13px] tabular-nums">
+        <table className="w-full whitespace-nowrap text-[13px] tabular-nums">
           <thead>
             <tr className="text-left text-[11px] uppercase tracking-[0.06em] text-muted">
               <th className="px-4 py-2 font-medium">Series</th>

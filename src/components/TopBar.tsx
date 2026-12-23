@@ -24,8 +24,8 @@ export function TopBar({ theme, onTheme, onOpen, onHome }: { theme: ThemeMode; o
         <button type="button" onClick={onHome} className="flex items-center gap-2.5" aria-label="MDLens home">
           <Logo />
           <span className="text-[15px] font-semibold tracking-tight text-ink">MDLens</span>
-          <span title={`Version ${__APP_VERSION__}`} className="rounded-full border border-line px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider text-muted">
-            v{__APP_VERSION__.split(".").slice(0, 2).join(".")} beta
+          <span title={`Version ${__APP_VERSION__}`} className="whitespace-nowrap rounded-full border border-line px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider text-muted">
+            v{__APP_VERSION__.split(".").slice(0, 2).join(".")}
           </span>
         </button>
         <div className="flex-1" />
