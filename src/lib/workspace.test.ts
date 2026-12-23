@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Dataset } from "./dataset";
 import { DEFAULT_UNITS } from "./units";
 import { summarize } from "./stats";
-import { buildCatalog, buildPanels, isConstant, loadFile, longestTimeSpanPs, scaleSummary, spanLabel, timeAxis, xSpan } from "./workspace";
+import { buildCatalog, buildPanels, foldsTensor, isConstant, isTensorComponent, loadFile, longestTimeSpanPs, scaleSummary, spanLabel, timeAxis, xSpan } from "./workspace";
 
 const namd: Dataset = {
   engine: "NAMD",
@@ -211,5 +211,30 @@ describe("length of a file", () => {
     expect(longestTimeSpanPs([short, { ...long, visible: false }, profile])).toBe(50);
     expect(longestTimeSpanPs([profile])).toBe(0);
     expect(longestTimeSpanPs([])).toBe(0);
+  });
+});
+
+describe("tensor components", () => {
+  const catalogOf = (names: string[]) =>
+    buildCatalog([
+      loadFile("f", "ener.edr", { engine: "GROMACS", title: "", xName: "Time", xUnit: "ps", quantities: names.map((name) => ({ name, unit: "bar", x: [0, 1], y: [1, 2] })), notes: [] }, "#000"),
+    ]);
+  const pair = (prefix: string) => ["X", "Y", "Z"].flatMap((a) => ["X", "Y", "Z"].map((b) => `${prefix}-${a}${b}`));
+
+  it("isTensorComponent knows virial, pressure and box-velocity components and nothing else", () => {
+    expect(["Vir-XX", "Vir-ZY", "Pres-XX", "Pres-ZZ", "Box-Vel-YY"].map(isTensorComponent)).toEqual([true, true, true, true, true]);
+    expect(["Pressure", "Pres. DC", "Box X", "Box-X", "Virial", "Pres-XXX", "T-System", "Vir-AB"].map(isTensorComponent)).toEqual(Array(8).fill(false));
+  });
+
+  it("foldsTensor: a whole tensor next to other quantities is folded away", () => {
+    expect(foldsTensor(catalogOf(["Temperature", "Pressure", ...pair("Vir"), ...pair("Pres")]))).toBe(true);
+    expect(foldsTensor(catalogOf(["Temperature", ...pair("Pres")]))).toBe(true);
+  });
+
+  it("foldsTensor: components picked by hand, or nothing but components, stay in view", () => {
+    expect(foldsTensor(catalogOf(["Pressure", "Pres-XX", "Pres-YY", "Pres-ZZ"]))).toBe(false);
+    expect(foldsTensor(catalogOf(pair("Pres")))).toBe(false);
+    expect(foldsTensor(catalogOf(["Temperature", "Pressure"]))).toBe(false);
+    expect(foldsTensor([])).toBe(false);
   });
 });

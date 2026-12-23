@@ -165,6 +165,22 @@ export function isConstant(y: number[]): boolean {
   return !(hi > lo);
 }
 
+/**
+ * A component of a tensor that GROMACS saves whole: the virial, the pressure or the box velocity
+ * ("Vir-XX" … "Pres-ZZ", "Box-Vel-YY"). Every energy file holds nine of each kind.
+ */
+export const isTensorComponent = (name: string): boolean => /^(Vir|Pres|Box-Vel)-[XYZ][XYZ]$/.test(name);
+
+/**
+ * Whether the overview folds the tensor components away until they are asked for: only when a
+ * whole tensor is there (nine or more components, as in an energy file) next to other
+ * quantities. A few components picked by hand with `gmx energy` stay in view.
+ */
+export function foldsTensor(catalog: CatalogEntry[]): boolean {
+  const components = catalog.filter((e) => isTensorComponent(e.name)).length;
+  return components >= 9 && components < catalog.length;
+}
+
 export function buildCatalog(files: LoadedFile[]): CatalogEntry[] {
   const entries = new Map<string, CatalogEntry>();
   for (const f of files) {
